@@ -1,0 +1,3266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2d5a2a">
+  <meta name="color-scheme" content="light">
+  <!-- iPad/iPhone: "홈 화면에 추가"하면 주소창 없이 앱처럼 전체 화면으로 열려요 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="알 훔치기">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="너구리 살금이가 잠든 엄마 동물 몰래 알을 가져와 펫을 키우는 게임">
+  <title>알 훔치기 대작전</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cellipse cx='32' cy='54' rx='22' ry='7' fill='%238a5a2b'/%3E%3Cpath d='M32 6c11 0 19 18 19 30a19 19 0 0 1-38 0C13 24 21 6 32 6z' fill='%23ffc531' stroke='%235a3418' stroke-width='3'/%3E%3Ccircle cx='38' cy='34' r='4' fill='%23fff3' /%3E%3C/svg%3E">
+  <style>
+/* 알 훔치기 대작전 */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  background: #2d5a2a;
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  color: #3b2a14;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+canvas#world { position: fixed; inset: 0; display: block; touch-action: none; }
+
+.nojs-hint {
+  position: fixed; inset: 0; z-index: 99; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: #fff8ea; padding: 24px; text-align: center; font-size: 19px; line-height: 1.6;
+}
+.nojs-hint h1 { margin: 0 0 12px; font-size: 28px; }
+
+/* ---------- 위쪽 숫자판 ---------- */
+#hud {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 5; pointer-events: none;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) calc(env(safe-area-inset-right, 0px) + 10px) 0 calc(env(safe-area-inset-left, 0px) + 10px);
+}
+#hud .stats { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.pill {
+  pointer-events: auto;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  background: rgba(255, 250, 238, 0.94); border: 3px solid #5a3418; border-radius: 18px;
+  padding: 4px 12px 4px 8px; font-size: 20px; font-weight: 800; box-shadow: 0 3px 0 rgba(0,0,0,0.25);
+  min-height: 44px;
+}
+.pill .i { font-size: 22px; }
+.pill b { font-size: 22px; letter-spacing: -0.5px; }
+.pill small { font-size: 14px; font-weight: 800; color: #2f8a3c; }
+.pill.speed small { color: #1f7fb8; }
+.pill.where { font-size: 17px; }
+.pill.guard { font-size: 17px; }
+.pill.time { font-size: 17px; background: #e6f4ff; border-color: #1f5f8a; }
+.pill.time b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.pill.time.low { background: #ffd6dc; border-color: #8a1f2e; animation: blink 0.5s infinite alternate; }
+.pill.guard.sleep { background: #dff3ff; border-color: #2a5a8a; }
+.pill.guard.stir { background: #fff2c4; border-color: #8a6a12; }
+.pill.guard.look { background: #ffd6dc; border-color: #8a1f2e; animation: blink 0.5s infinite alternate; }
+@keyframes blink { from { transform: scale(1); } to { transform: scale(1.06); } }
+#goal { flex-basis: 100%; display: flex; align-items: center; gap: 6px; margin: -2px 0 2px; }
+#goal .bar { width: 72px; height: 8px; border-radius: 6px; background: #e3d6bd; overflow: hidden; }
+#goal .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #39b2ff, #5cf09a); transition: width 0.3s; }
+#goal .txt { font-size: 12px; font-weight: 800; color: #6a5434; }
+#hud .btns { display: flex; gap: 6px; pointer-events: auto; }
+.ctrl {
+  width: 50px; height: 50px; border-radius: 16px; border: 3px solid #5a3418;
+  background: rgba(255, 250, 238, 0.94); font-size: 24px; line-height: 1;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.25); padding: 0;
+}
+.ctrl:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.25); }
+
+#chase, #hint {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 112px);
+  max-width: min(92vw, 620px); text-align: center;
+  border-radius: 18px; padding: 8px 16px; font-size: 19px; font-weight: 800; line-height: 1.35;
+}
+#hint { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); max-width: min(56vw, 560px); font-size: 17px; }
+#chase { background: #d7263d; color: #fff; border: 3px solid #7a0f1f; animation: pulse 0.6s infinite alternate; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
+#chase b { font-size: 24px; }
+#hint { background: rgba(255, 250, 238, 0.92); border: 3px solid #5a3418; color: #3b2a14; }
+@keyframes pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.04); } }
+
+#toasts {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 7; pointer-events: none;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(94vw, 560px);
+}
+.toast {
+  background: rgba(40, 28, 12, 0.88); color: #fff; border-radius: 16px; padding: 9px 16px;
+  font-size: 17px; font-weight: 700; line-height: 1.4; text-align: center;
+  animation: toastIn 0.25s ease-out; transition: opacity 0.4s, transform 0.4s;
+}
+.toast.out { opacity: 0; transform: translateY(8px); }
+.toast.warn { background: rgba(150, 30, 45, 0.92); }
+.toast.new { background: linear-gradient(90deg, #7b3fe4, #e44fa4); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.toast b.r0, .badge.r0 { color: #f3ede2; }
+b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 { color: #ff9be4; }
+
+#banner {
+  position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 8; pointer-events: none;
+  background: rgba(255, 250, 238, 0.96); border: 4px solid #5a3418; border-radius: 24px;
+  padding: 14px 28px; text-align: center; font-size: 26px; font-weight: 900; color: #3b2a14;
+  width: max-content; max-width: 90vw; word-break: keep-all;
+  box-shadow: 0 6px 0 rgba(0,0,0,0.3);
+}
+#banner.show { animation: bannerIn 2.3s ease-out forwards; }
+#banner .big { font-size: 54px; line-height: 1.1; }
+#banner small { display: block; font-size: 17px; font-weight: 700; margin-top: 4px; color: #6a5434; }
+@keyframes bannerIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  20% { transform: translate(-50%, -50%) scale(1); }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%); }
+}
+
+/* ---------- 행동 단추 ---------- */
+.act {
+  position: fixed; z-index: 6;
+  right: calc(env(safe-area-inset-right, 0px) + 22px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  width: 118px; height: 118px; border-radius: 50%;
+  border: 5px solid #5a3418; background: #ffd166;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  box-shadow: 0 6px 0 rgba(0,0,0,0.3); padding: 0;
+  touch-action: none;
+}
+.act .ic { font-size: 44px; line-height: 1; }
+.act .lb { font-size: 16px; font-weight: 900; }
+.act:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
+.act.pick { background: #ffe066; animation: bob 0.8s infinite alternate; }
+.act.drop { background: #e9e2d0; width: 104px; height: 104px; }
+.act.drop .ic { font-size: 30px; }
+.act.drop .lb { font-size: 13px; letter-spacing: -0.5px; }
+.act.drop.armed { background: #ff8fa3; }
+.act.gift { background: #9bf6a0; animation: bob 0.8s infinite alternate; }
+.act.wait { background: #d6d0c4; opacity: 0.85; }
+.act.shop { background: #ffb4a2; }
+.act.pet { background: #bde0fe; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+
+#stick {
+  position: fixed; z-index: 4; width: 120px; height: 120px; margin: -60px 0 0 -60px; pointer-events: none;
+  border-radius: 50%; background: rgba(255,255,255,0.18); border: 3px solid rgba(255,255,255,0.55);
+}
+#stick .knob {
+  position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
+  background: rgba(255,255,255,0.75); border: 3px solid rgba(90,52,24,0.6);
+  transform: translate(-50%, -50%);
+}
+
+/* ---------- 처음 화면 ---------- */
+#title {
+  position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(30,50,20,0.25), rgba(20,30,10,0.65));
+  padding: 16px; overflow-y: auto;
+}
+.title-card {
+  width: min(94vw, 480px); background: #fff8ea; border: 5px solid #5a3418; border-radius: 28px;
+  padding: 20px 22px 18px; text-align: center; box-shadow: 0 8px 0 rgba(0,0,0,0.35);
+  max-height: 96vh; overflow-y: auto;
+}
+.logo { font-size: 64px; line-height: 1; position: relative; height: 72px; }
+.logo .egg { display: inline-block; animation: wobble 1.4s infinite ease-in-out; }
+.logo .coon { display: inline-block; margin-left: -8px; transform: scaleX(-1); }
+@keyframes wobble { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+.title-card h1 { margin: 8px 0 6px; font-size: 34px; font-weight: 900; letter-spacing: -1px; color: #5a3418; }
+.title-card .sub { margin: 0 0 14px; font-size: 17px; line-height: 1.5; }
+.title-card h2 { margin: 6px 0 10px; font-size: 20px; }
+#profiles { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.prof { display: flex; gap: 6px; }
+.prof-go {
+  flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  border: 3px solid #5a3418; border-radius: 18px; background: #ffd166; padding: 10px 16px; text-align: left;
+  box-shadow: 0 4px 0 rgba(0,0,0,0.25); min-height: 64px;
+}
+.prof-go .nm { font-size: 22px; font-weight: 900; }
+.prof-go small { font-size: 14px; font-weight: 700; color: #6a5434; }
+.prof-del {
+  min-width: 56px; border: 3px solid #5a3418; border-radius: 18px; background: #efe6d4; font-size: 20px;
+  box-shadow: 0 4px 0 rgba(0,0,0,0.25); padding: 4px 8px;
+}
+.prof-del.armed { background: #ff8fa3; font-size: 13px; font-weight: 800; max-width: 110px; }
+#newProfile { display: flex; gap: 6px; margin-bottom: 10px; }
+#newName {
+  flex: 1; min-width: 0; font: inherit; font-size: 19px; font-weight: 700; padding: 10px 12px;
+  border: 3px solid #5a3418; border-radius: 16px; background: #fff; color: #3b2a14;
+  -webkit-user-select: text; user-select: text;
+}
+#newProfile button, .panel button, .title-btns button {
+  border: 3px solid #5a3418; border-radius: 16px; background: #8ce99a; padding: 10px 16px;
+  font-size: 18px; font-weight: 900; box-shadow: 0 4px 0 rgba(0,0,0,0.25); min-height: 52px;
+}
+button.secondary { background: #efe6d4; }
+button:active { transform: translateY(2px); }
+.muted { color: #7a6748; font-size: 15px; }
+.muted.small { font-size: 13.5px; line-height: 1.5; }
+.title-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.title-btns button { padding-left: 12px; padding-right: 12px; }
+
+/* 기록 옮기기 · 받기 */
+.xfer textarea.code {
+  display: block; width: 100%; margin: 10px 0 4px; padding: 10px 12px; resize: none;
+  font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; word-break: break-all; color: #3b2a14;
+  border: 3px solid #5a3418; border-radius: 14px; background: #fff;
+  -webkit-user-select: text; user-select: text;
+}
+.xfer-card {
+  display: flex; flex-direction: column; gap: 3px; margin: 8px 0; padding: 10px 14px; text-align: left;
+  background: #fff; border: 3px solid #e6d3a8; border-radius: 16px; font-size: 15px; line-height: 1.45;
+}
+.xfer-card b { font-size: 19px; }
+.xfer-card i { font-style: normal; white-space: nowrap; }
+.nw { white-space: nowrap; }
+.xfer-msg { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #ffe3e3; color: #8a1f2c; font-weight: 700; font-size: 15px; }
+.xfer-ok { margin: 10px 0 0; font-size: 18px; font-weight: 900; color: #2b7a3d; }
+.panel button.wide { display: block; width: 100%; margin-top: 8px; }
+.panel button.wide.armed { background: #ff8fa3; font-size: 16px; }
+
+/* 놀이 시간 잠금 · 어른 메뉴 */
+.time-note { margin: 0 0 10px; font-size: 16px; font-weight: 800; color: #1f5f8a; }
+.time-note b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.lockscreen .lock-ic { font-size: 64px; line-height: 1.1; margin-top: 4px; }
+.lock-status { margin: 2px 0 8px; font-size: 19px; font-weight: 800; }
+.lock-h { margin: 10px 0 8px; font-size: 18px; color: #5a3418; }
+.lock-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.panel .lock-grid button { font-size: 20px; }
+.lock-ask { margin: 8px 0 0; font-size: 17px; font-weight: 800; }
+.lock-ask b { font: 900 30px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 4px; color: #5a3418; }
+.pin-dots { display: flex; justify-content: center; gap: 14px; margin: 10px 0 12px; }
+.pin-dots i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #5a3418; background: #fff; }
+.pin-dots i.on { background: #5a3418; }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 300px; margin: 0 auto; }
+.panel .keypad button { font-size: 28px; min-height: 60px; padding: 4px; }
+.panel .keypad button.secondary { font-size: 17px; }
+.panel button.link {
+  display: inline-block; margin-top: 8px; min-height: 40px; padding: 4px 10px; border: 0; box-shadow: none; background: none;
+  font-size: 15px; font-weight: 700; color: #7a6748; text-decoration: underline;
+}
+
+/* ---------- 창 ---------- */
+#modal {
+  position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 14, 6, 0.55); padding: 12px;
+}
+.panel {
+  width: min(94vw, 560px); max-height: 90vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: #fff8ea; border: 5px solid #5a3418; border-radius: 26px; padding: 18px 20px;
+  box-shadow: 0 8px 0 rgba(0,0,0,0.35); text-align: center; animation: pop 0.18s ease-out;
+}
+@keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: none; opacity: 1; } }
+.panel h2 { margin: 2px 0 10px; font-size: 26px; font-weight: 900; color: #5a3418; }
+.panel h2 small { font-size: 18px; color: #7a6748; }
+.panel .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.panel .col { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.panel .big-line { font-size: 21px; font-weight: 800; line-height: 1.5; }
+.panel .em { font-size: 30px; }
+button.danger { background: #ffb3a7; }
+button.danger.armed { background: #ff5d73; color: #fff; }
+
+.wallet { font-size: 22px; font-weight: 900; margin: 0 0 10px; }
+.shop-list { display: flex; flex-direction: column; gap: 10px; }
+.shop-item {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  background: #fff; border: 3px solid #d9bd86; border-radius: 18px; padding: 10px 12px;
+}
+.shop-item .ic { font-size: 38px; width: 48px; text-align: center; }
+.shop-item .info { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 19px; }
+.shop-item .info small { font-size: 14px; font-weight: 700; color: #6a5434; line-height: 1.4; }
+.shop-item .lv { font-size: 14px; color: #1f7fb8; font-weight: 900; }
+.shop-item .buy { min-width: 112px; display: flex; flex-direction: column; align-items: center; gap: 0; }
+.shop-item .buy small { font-size: 12px; font-weight: 800; color: #8a2a2a; }
+.shop-item .buy.short { background: #e6dccb; }
+.shop-item .buy[disabled] { background: #ffe9a8; cursor: default; }
+
+.pet-big { font-size: 96px; line-height: 1.1; margin: 4px 0 6px; animation: bob 0.9s infinite alternate; }
+.pet-big.m1 { filter: drop-shadow(0 0 14px #ffd23f); }
+.pet-big.m2 { filter: drop-shadow(0 0 14px #ff6ad5) drop-shadow(0 0 10px #4fc3ff); }
+.badges { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.badge { border-radius: 12px; padding: 4px 10px; font-size: 15px; font-weight: 900; background: #efe6d4; color: #5a3418; }
+.badge.r0 { background: #ece4d4; color: #5a4a35; } .badge.r1 { background: #5cb6ff; color: #fff; }
+.badge.r2 { background: #b37bff; color: #fff; } .badge.r3 { background: #ffc531; color: #5a3418; }
+.badge.r4 { background: linear-gradient(90deg, #ff7ad9, #7ad9ff, #b2ff7a); color: #3b2a14; }
+.badge.gold { background: #ffd23f; } .badge.rainbow { background: linear-gradient(90deg, #ff7a7a, #ffd27a, #7affa1, #7ac3ff, #d07aff); }
+
+.dex-zone { margin: 8px 0 12px; }
+.dex-zone h3 { margin: 0 0 6px; font-size: 18px; text-align: left; display: flex; align-items: center; gap: 6px; }
+.dex-zone h3 .lock { font-size: 13px; background: #7c1f2e; color: #fff; border-radius: 10px; padding: 2px 8px; }
+.dex-zone h3 .guard { margin-left: auto; font-size: 22px; }
+.dex-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.dex-cell { background: #fff; border: 3px solid #d9bd86; border-radius: 14px; padding: 6px 2px; min-height: 92px; }
+.dex-cell .e { font-size: 34px; line-height: 1.1; }
+.dex-cell .n { font-size: 12px; font-weight: 800; line-height: 1.25; min-height: 30px; display: flex; align-items: center; justify-content: center; }
+.dex-cell .r { font-size: 11px; font-weight: 900; color: #7a6748; }
+.dex-cell.r1 { border-color: #5cb6ff; } .dex-cell.r2 { border-color: #b37bff; }
+.dex-cell.r3 { border-color: #ffc531; } .dex-cell.r4 { border-color: #ff7ad9; }
+.dex-cell.unknown { background: #eee6d6; }
+.dex-cell.unknown .e { opacity: 0.45; }
+.panel .stats { margin-top: 8px; }
+
+ol.help { list-style: none; margin: 0; padding: 0; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+ol.help li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; line-height: 1.5; background: #fff; border: 3px solid #e6d3a8; border-radius: 16px; padding: 8px 12px; }
+ol.help li > span { font-size: 30px; line-height: 1.2; width: 36px; text-align: center; flex: none; }
+ol.help b { font-size: 17px; }
+
+/* 좁은 화면(폰 세로) */
+@media (max-width: 560px) {
+  .pill { font-size: 16px; padding: 3px 9px 3px 6px; min-height: 38px; border-width: 2px; }
+  .pill b { font-size: 18px; }
+  .pill.where { display: none; }
+  .ctrl { width: 42px; height: 42px; font-size: 20px; border-radius: 13px; border-width: 2px; }
+  #hud .btns { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 92px; }
+  #chase { top: calc(env(safe-area-inset-top, 0px) + 104px); font-size: 16px; }
+  #hint { font-size: 15px; max-width: 60vw; left: 12px; transform: none; text-align: left; }
+  #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 200px); }
+  .act { width: 100px; height: 100px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
+  .act .ic { font-size: 38px; }
+  .dex-cell .e { font-size: 28px; }
+  .dex-cell .n { font-size: 11px; }
+}
+/* 낮은 화면(폰 가로) */
+@media (max-height: 480px) {
+  .panel .keypad button { min-height: 44px; font-size: 22px; }
+  .pin-dots { margin: 6px 0 8px; }
+  .lockscreen .lock-ic { font-size: 44px; }
+  #chase { top: calc(env(safe-area-inset-top, 0px) + 58px); font-size: 15px; padding: 4px 12px; }
+  #hint { font-size: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+  #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 44px); }
+  .toast { font-size: 15px; padding: 6px 12px; }
+  .act { bottom: calc(env(safe-area-inset-bottom, 0px) + 18px); width: 96px; height: 96px; }
+}
+
+</style>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+</head>
+<body>
+  <noscript>
+    <p style="margin:24px;font:20px/1.6 sans-serif">이 게임은 자바스크립트가 필요해요. 브라우저에서 자바스크립트를 켜 주세요.</p>
+  </noscript>
+  <!-- 게임이 켜지면 이 안내는 바로 지워져요. 파일 앱의 "미리보기"처럼 프로그램을 못 돌리는 곳에서만 보여요. -->
+  <div class="nojs-hint">
+    <h1>알 훔치기 대작전</h1>
+    <p><b>게임이 움직이지 않는 화면이에요.</b><br>파일 앱의 &ldquo;미리보기&rdquo;로 열면 게임이 켜지지 않아요.</p>
+    <p>사파리 주소창에서 열거나,<br>무료 앱 <b>Documents</b> 안에서 이 파일을 열어 주세요.</p>
+  </div>
+
+  <canvas id="world" aria-label="놀이 화면"></canvas>
+
+  <!-- 위쪽 숫자판 -->
+  <div id="hud" hidden>
+    <div class="stats">
+      <div class="pill coins"><span class="i">💰</span><b id="coins">0</b><small id="rate">+0/초</small></div>
+      <div class="pill speed"><span class="i">👟</span><b id="speed">10</b><small id="gain"></small>
+        <div id="goal"><div class="bar"><i></i></div><span class="txt"></span></div>
+      </div>
+      <div class="pill time" id="timer" hidden></div>
+      <div class="pill where" id="where">🏠 살금이네 집</div>
+      <div class="pill guard" id="guard" hidden></div>
+    </div>
+    <div class="btns">
+      <button id="dexBtn" class="ctrl" type="button" aria-label="펫 도감">📖</button>
+      <button id="homeBtn" class="ctrl" type="button" aria-label="집으로">🏠</button>
+      <button id="soundBtn" class="ctrl" type="button" aria-label="소리 켜고 끄기">🔊</button>
+      <button id="pauseBtn" class="ctrl" type="button" aria-label="잠깐 멈추기">⏸</button>
+    </div>
+  </div>
+  <div id="chase" hidden></div>
+  <div id="hint" hidden></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="banner" hidden></div>
+
+  <button id="actBtn" class="act" type="button" hidden><span class="ic">🥚</span><span class="lb">알 줍기</span></button>
+  <div id="stick" hidden><div class="knob"></div></div>
+
+  <!-- 처음 화면 -->
+  <div id="title" hidden>
+    <div class="title-card">
+      <div class="logo"><span class="egg">🥚</span><span class="coon">🦝</span></div>
+      <h1>알 훔치기 대작전</h1>
+      <p class="sub">너구리 <b>살금이</b>가 잠든 엄마 동물 몰래 알을 가져와요.<br>알이 깨면 펫이 동전을 벌어요!</p>
+      <h2>누가 할까요?</h2>
+      <div id="profiles"></div>
+      <form id="newForm">
+        <div id="newProfile">
+          <input id="newName" maxlength="8" autocomplete="off" placeholder="이름 (8글자)" aria-label="이름">
+          <button type="submit">＋ 새로 시작</button>
+        </div>
+      </form>
+      <p id="fullNote" class="muted" hidden>네 명까지 저장할 수 있어요. 새로 하려면 🗑로 하나를 지워요.</p>
+      <p id="titleTime" class="time-note" hidden></p>
+      <div class="title-btns">
+        <button id="titleHelp" class="secondary" type="button">📖 놀이 방법</button>
+        <button id="titleImport" class="secondary" type="button">📥 기록 받기</button>
+        <button id="titleAdult" class="secondary" type="button" aria-label="어른 메뉴 (놀이 시간)">🔒 어른</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 창 -->
+  <div id="modal" hidden><div class="panel"></div></div>
+
+  <script>
+/*
+ * 알 훔치기 대작전 — 규칙 엔진 (화면과 분리)
+ *
+ * 화면 없이 Node에서도 돌아가요:  node tests/engine.test.js
+ * 좌표는 "칸" 단위예요. x는 왼쪽→오른쪽(0~24), y는 아래(우리 집)→위(먼 구역)로 커져요.
+ *
+ * 한 판의 흐름
+ *   우리 집 마당 → 길 → 구역(둥지 + 잠든 엄마 동물) → 알 줍기 → 엄마 동물이 깨서 쫓아옴
+ *   → 안전선까지 도망 → 집 마당에 들어오면 알이 펫 자리에 놓이고 → 시간이 지나면 펫이 태어나
+ *   → 펫이 1초마다 동전을 벌어요 → 동전으로 달리기 기계를 올리면 속도가 빨리 늘고
+ *   → 속도가 문 숫자를 넘으면 다음 구역이 열려요.
+ */
+(function (root, factory) {
+  'use strict';
+  var api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.EggEngine = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var VERSION = 1;
+
+  // ---------- 땅 모양 ----------
+  var W = 24;                 // 땅 너비(칸)
+  var BASE_TOP = 18;          // y가 이보다 작으면 우리 집 마당
+  var ZONE_FIRST = 28;        // 첫 구역이 시작하는 y
+  var ZONE_H = 20;            // 구역 하나의 높이
+  var ZONE_GAP = 8;           // 구역 사이 길
+  var SPAWN = { x: 13, y: 7 };
+  var PLAYER_R = 0.45;
+  var CATCH_DIST = 0.95;      // 엄마 동물이 이만큼 가까우면 잡혀요
+  var PICK_DIST = 1.4;        // 둥지에 이만큼 가까우면 알을 주울 수 있어요
+  var SLOT_NEAR = 1.5;
+  var START_SPEED = 10;
+  var START_SLOTS = 4;
+  var MAX_SLOTS = 12;
+
+  // 구역 안의 둥지 자리(구역 시작에서 x, y)와 엄마 동물 집
+  var NEST_SPOTS = [[4, 4], [20, 4], [12, 7.5], [6, 11.5], [18, 11.5]];
+  var GUARD_HOME = [12, 16];
+
+  // 우리 집 마당 물건들
+  var TREAD = { x: 15.2, y: 11.4, w: 6.2, h: 3.2 };   // 달리기 기계(네모)
+  var SHOP = { x: 19.6, y: 4.2, r: 1.7 };             // 가게(동그라미)
+  var GIFT = { x: 15.4, y: 4.2, r: 1.1 };             // 선물 상자
+
+  // ---------- 시간 ----------
+  var SLEEP_MIN = 4.5, SLEEP_MAX = 8.5;  // 엄마 동물이 자는 시간
+  var STIR_TIME = 1.1;                    // 뒤척이기(곧 깨요 👀 예고)
+  var LOOK_TIME = 2.4;                    // 눈 뜨고 둘러보기
+  var STUN_TIME = 0.8;                    // 잡히면 잠깐 멈칫
+  var RESPAWN_MIN = 6, RESPAWN_MAX = 12;  // 빈 둥지에 새 알
+  var GIFT_TIME = 240;                    // 선물 상자 다시 차는 시간(초)
+  var OFFLINE_CAP = 30 * 60;              // 자리를 비운 동안 쳐 주는 시간(최대 30분)
+
+  // ---------- 알 ----------
+  var RARITIES = [
+    { id: 0, name: '보통', color: '#f3ede2', weight: 60, hatch: 4, mult: 1 },
+    { id: 1, name: '희귀', color: '#5cb6ff', weight: 25, hatch: 8, mult: 2 },
+    { id: 2, name: '영웅', color: '#b37bff', weight: 10, hatch: 15, mult: 4 },
+    { id: 3, name: '전설', color: '#ffc531', weight: 4, hatch: 30, mult: 8 },
+    { id: 4, name: '신비', color: '#ff7ad9', weight: 1, hatch: 50, mult: 20 }
+  ];
+  var SIZES = [
+    { id: 0, name: '작은 알', weight: 65, carry: 1.0, mult: 1, hatch: 1, scale: 1 },
+    { id: 1, name: '큰 알', weight: 28, carry: 0.88, mult: 1.6, hatch: 1.3, scale: 1.3 },
+    { id: 2, name: '왕 알', weight: 7, carry: 0.75, mult: 2.5, hatch: 1.6, scale: 1.6 }
+  ];
+  var MUTATIONS = [
+    { id: 0, name: '', mult: 1 },
+    { id: 1, name: '황금', mult: 3 },
+    { id: 2, name: '무지개', mult: 10 }
+  ];
+
+  // ---------- 구역 ----------
+  // req: 문을 지나려면 필요한 속도 · base: 펫이 버는 기본 동전 · ratio: 엄마 동물 빠르기(문 속도의 몇 배)
+  // delay: 잠든 엄마 동물에게서 알을 주우면 깨기까지 걸리는 시간(초)
+  // 어려움(없으면 버섯 숲과 같아요): sleep 자는 시간 [짧게, 길게] · stir 뒤척이는(곧 깨요) 시간 · look 눈 뜨고 둘러보는 시간
+  //   먼 구역일수록 덜 자고 · 예고가 짧고 · 오래 둘러보고 · 빨리 깨고 · 빨리 쫓아와요
+  // 2026-11-27 나: "단계도 좀 더 만들어주고 좀 더 어렵게 해줘" → 달나라 위에 구역 6개(사탕 마을 ~ 무지개 왕국)
+  var ZONES = [
+    { id: 'forest', name: '버섯 숲', icon: '🍄', req: 0, base: 1, ratio: 1.12, delay: 1.8,
+      guard: { name: '꼬꼬 엄마', emoji: '🐔' },
+      pets: [['🐥', '삐약 병아리'], ['🐇', '깡총 토끼'], ['🦔', '가시공 고슴도치'], ['🦉', '부엉 박사'], ['🦌', '꽃사슴']] },
+    { id: 'flower', name: '꽃밭 언덕', icon: '🌼', req: 60, base: 5, ratio: 1.4, delay: 1.0,
+      sleep: [4.2, 8], look: 2.5,
+      guard: { name: '꽥꽥 백조', emoji: '🦢' },
+      pets: [['🐞', '점박이 무당벌레'], ['🐸', '폴짝 개구리'], ['🦆', '뒤뚱 오리'], ['🦩', '분홍 홍학'], ['🦚', '부채 공작']] },
+    { id: 'beach', name: '모래 바닷가', icon: '🏖️', req: 500, base: 25, ratio: 1.4, delay: 1.0,
+      sleep: [4.2, 8], look: 2.5,
+      guard: { name: '집게 대장', emoji: '🦀' },
+      pets: [['🐢', '느림보 거북'], ['🦦', '헤엄 수달'], ['🐙', '여덟발 문어'], ['🐬', '점프 돌고래'], ['🦈', '번개 상어']] },
+    { id: 'ice', name: '얼음 골짜기', icon: '❄️', req: 4000, base: 120, ratio: 1.42, delay: 1.0,
+      sleep: [4, 7.6], look: 2.6,
+      guard: { name: '흰곰 대장', emoji: '🐻‍❄️' },
+      pets: [['🐧', '아장 펭귄'], ['🦭', '통통 물범'], ['🐺', '달밤 늑대'], ['🦣', '털북숭이 매머드'], ['🦊', '눈꽃 여우']] },
+    { id: 'volcano', name: '불꽃 화산', icon: '🌋', req: 30000, base: 600, ratio: 1.44, delay: 1.0,
+      sleep: [4, 7.4], look: 2.7,
+      guard: { name: '쿵쿵 공룡', emoji: '🦖' },
+      pets: [['🦎', '불꼬리 도마뱀'], ['🦂', '꼬리침 전갈'], ['🦏', '돌격 코뿔소'], ['🦕', '목긴 공룡'], ['🐲', '아기 용']] },
+    { id: 'moon', name: '달나라', icon: '🌙', req: 200000, base: 3000, ratio: 1.46, delay: 0.95,
+      sleep: [3.9, 7.2], look: 2.8,
+      guard: { name: '별빛 용', emoji: '🐉' },
+      pets: [['🐰', '방아 달토끼'], ['🐵', '우주 원숭이'], ['👾', '별똥 외계인'], ['🦄', '반짝 유니콘'], ['🐋', '은하 고래']] },
+    { id: 'candy', name: '사탕 마을', icon: '🍭', req: 1e6, base: 15000, ratio: 1.48, delay: 0.9,
+      sleep: [3.8, 6.8], stir: 1.0, look: 3.0,
+      guard: { name: '솜사탕 곰', emoji: '🐻' },
+      pets: [['🐹', '볼빵빵 햄스터'], ['🐷', '꿀꿀 아기돼지'], ['🐑', '솜털 양'], ['🦋', '무지개 나비'], ['🦙', '뭉게 알파카']] },
+    { id: 'savanna', name: '노을 초원', icon: '🌅', req: 6e6, base: 75000, ratio: 1.5, delay: 0.88,
+      sleep: [3.6, 6.4], stir: 1.0, look: 3.2,
+      guard: { name: '쿵쾅 코끼리', emoji: '🐘' },
+      pets: [['🦓', '줄무늬 얼룩말'], ['🐪', '혹 낙타'], ['🦘', '콩콩 캥거루'], ['🦒', '키다리 기린'], ['🐆', '바람 치타']] },
+    { id: 'jungle', name: '초록 밀림', icon: '🌴', req: 3.6e7, base: 375000, ratio: 1.52, delay: 0.86,
+      sleep: [3.4, 6], stir: 0.9, look: 3.4,
+      guard: { name: '둥둥 고릴라', emoji: '🦍' },
+      pets: [['🐊', '하품 악어'], ['🦛', '입큰 하마'], ['🦜', '수다 앵무새'], ['🦥', '느릿 나무늘보'], ['🐅', '어흥 호랑이']] },
+    { id: 'cloud', name: '구름 성', icon: '☁️', req: 2.2e8, base: 1.875e6, ratio: 1.53, delay: 0.85,
+      sleep: [3.2, 5.6], stir: 0.9, look: 3.6,
+      guard: { name: '하늘 독수리', emoji: '🦅' },
+      pets: [['🐦', '짹짹 파랑새'], ['🐝', '붕붕 꿀벌'], ['🕊️', '하얀 비둘기'], ['🐎', '바람 망아지'], ['🐳', '구름 고래']] },
+    { id: 'cave', name: '보석 동굴', icon: '💎', req: 1.3e9, base: 9.375e6, ratio: 1.54, delay: 0.84,
+      sleep: [3, 5.2], stir: 0.8, look: 3.8,
+      guard: { name: '밤톨 박쥐', emoji: '🦇' },
+      pets: [['🐭', '찍찍 생쥐'], ['🐛', '꿈틀 애벌레'], ['🐌', '보석 달팽이'], ['🦡', '땅굴 오소리'], ['🦑', '빛나는 오징어']] },
+    { id: 'rainbow', name: '무지개 왕국', icon: '🌈', req: 8e9, base: 4.6875e7, ratio: 1.55, delay: 0.83,
+      sleep: [2.8, 4.8], stir: 0.8, look: 4.0,
+      guard: { name: '황금 사자 여왕', emoji: '🦁' },
+      pets: [['🐶', '멍멍 강아지'], ['🐱', '야옹 고양이'], ['🐨', '졸졸 코알라'], ['🐩', '곱슬 푸들'], ['🐼', '무지개 판다']] }
+  ];
+
+  // ---------- 가게 ----------
+  // 레벨 1~22, 1초에 늘어나는 속도 (13~22는 새 구역용 — 2026-11-27)
+  var TREAD_GAIN = [2, 4, 8, 16, 35, 70, 150, 300, 600, 1200, 2500, 5000,
+    12500, 31000, 78000, 195000, 490000, 1.22e6, 3.05e6, 7.6e6, 1.9e7, 4.8e7];
+  var TREAD_COST = [30, 150, 800, 6000, 40000, 200000, 900000, 4e6, 1.6e7, 6e7, 2.4e8, // 다음 레벨 값
+    5e8, 1.4e9, 4e9, 1.1e10, 3e10, 8e10, 2.2e11, 6e11, 1.6e12, 4.4e12];
+  var SLOT_COST = [100, 500, 2500, 12000, 60000, 300000, 1.5e6, 7e6];   // 5번째~12번째 자리
+  var LUCK_COST = [500, 5000, 50000, 500000, 5e6];                        // 행운 1~5
+  var HATCH_COST = [200, 3000, 40000, 500000];                            // 빨리 부화 1~4
+
+  var ZONE_COUNT = ZONES.length;
+
+  // ---------- 작은 도우미 ----------
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  // 씨앗 있는 난수(같은 씨앗이면 같은 알) — 상태 안에 숫자로 넣어 저장돼요
+  function rand(st) {
+    var t = (st.rng = (st.rng + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function randRange(st, a, b) { return a + (b - a) * rand(st); }
+  function pickWeighted(st, weights) {
+    var total = 0, i;
+    for (i = 0; i < weights.length; i++) total += weights[i];
+    var r = rand(st) * total;
+    for (i = 0; i < weights.length; i++) {
+      r -= weights[i];
+      if (r < 0) return i;
+    }
+    return weights.length - 1;
+  }
+
+  // ---------- 길이와 속도 ----------
+  function moveSpeed(stat) { return 4 + 1.6 * Math.log(1 + Math.max(0, stat) / 10); }
+  function zoneStart(k) { return ZONE_FIRST + k * (ZONE_H + ZONE_GAP); }
+  function zoneEnd(k) { return zoneStart(k) + ZONE_H; }
+  var WORLD_H = zoneEnd(ZONE_COUNT - 1) + 2;
+  function zoneAt(y) {
+    for (var k = 0; k < ZONE_COUNT; k++) if (y >= zoneStart(k) && y <= zoneEnd(k)) return k;
+    return -1;
+  }
+  function gateSpeed(k) { return Math.max(ZONES[k].req, START_SPEED); }
+  function guardSpeed(k) { return moveSpeed(gateSpeed(k)) * ZONES[k].ratio; }
+  // 엄마 동물은 구역 입구에서 이만큼 아래까지만 쫓아와요(빠른 구역일수록 길게)
+  function leash(k) { return Math.max(10, 1.5 * moveSpeed(gateSpeed(k))); }
+  function safeLine(k) { return zoneStart(k) - leash(k); }
+  function nestPos(k, i) { return { x: NEST_SPOTS[i][0], y: zoneStart(k) + NEST_SPOTS[i][1] }; }
+  function guardHome(k) { return { x: GUARD_HOME[0], y: zoneStart(k) + GUARD_HOME[1] }; }
+  function slotPos(i) { return { x: 2.4 + (i % 4) * 2.75, y: 6.4 + Math.floor(i / 4) * 3.1 }; }
+  function inTread(p) {
+    return p.x >= TREAD.x && p.x <= TREAD.x + TREAD.w && p.y >= TREAD.y && p.y <= TREAD.y + TREAD.h;
+  }
+  function treadGain(lv) { return TREAD_GAIN[clamp(lv, 1, TREAD_GAIN.length) - 1]; }
+  function sleepRange(k) { return ZONES[k].sleep || [SLEEP_MIN, SLEEP_MAX]; }
+  function sleepTime(st, k) { var s = sleepRange(k); return randRange(st, s[0], s[1]); }
+  function stirTime(k) { return ZONES[k].stir || STIR_TIME; }
+  function lookTime(k) { return ZONES[k].look || LOOK_TIME; }
+  function respawnTime(st) { return randRange(st, RESPAWN_MIN, RESPAWN_MAX); }
+
+  function playerSpeed(st) {
+    var c = st.player.carry;
+    return moveSpeed(st.speed) * (c ? SIZES[c.egg.size].carry : 1);
+  }
+
+  // ---------- 알과 펫 ----------
+  function rollEgg(st, k) {
+    var L = st.luckLv;
+    var rw = RARITIES.map(function (r, i) { return r.weight * (1 + L * 0.35 * i); });
+    var rarity = pickWeighted(st, rw);
+    var size = pickWeighted(st, SIZES.map(function (s) { return s.weight; }));
+    st.eggSeq += 1;
+    return { id: st.eggSeq, zone: k, rarity: rarity, size: size };
+  }
+  function speciesId(zone, rarity) { return zone * RARITIES.length + rarity; }
+  function species(zone, rarity) {
+    var p = ZONES[zone].pets[rarity];
+    return { id: speciesId(zone, rarity), emoji: p[0], name: p[1], zone: zone, rarity: rarity };
+  }
+  function petRate(pet) {
+    return ZONES[pet.zone].base * RARITIES[pet.rarity].mult * SIZES[pet.size].mult * MUTATIONS[pet.mut].mult;
+  }
+  function sellPrice(pet) { return Math.max(5, Math.round(petRate(pet) * 20)); }
+  function hatchTime(st, egg) {
+    return RARITIES[egg.rarity].hatch * SIZES[egg.size].hatch * Math.pow(0.75, st.hatchLv);
+  }
+  function mutationChance(st) {
+    return { rainbow: 0.008 + 0.003 * st.luckLv, gold: 0.05 + 0.01 * st.luckLv };
+  }
+  function makePet(st, egg) {
+    var r = rand(st), ch = mutationChance(st);
+    var mut = r < ch.rainbow ? 2 : r < ch.rainbow + ch.gold ? 1 : 0;
+    st.petSeq += 1;
+    var pet = { id: st.petSeq, zone: egg.zone, rarity: egg.rarity, size: egg.size, mut: mut };
+    pet.rate = petRate(pet);
+    return pet;
+  }
+  function totalRate(st) {
+    var sum = 0;
+    for (var i = 0; i < st.slotCount; i++) if (st.slots[i].pet) sum += st.slots[i].pet.rate;
+    return sum;
+  }
+  function giftAmount(st) { return Math.max(50, Math.round(totalRate(st) * 60)); }
+
+  // ---------- 새 게임 ----------
+  function newState(opts) {
+    opts = opts || {};
+    var seed = (opts.seed >>> 0) || ((Date.now() ^ 0x9E3779B9) >>> 0) || 1;
+    var st = {
+      v: VERSION, rng: seed | 0, t: 0,
+      coins: 0, speed: START_SPEED,
+      treadLv: 1, slotCount: START_SLOTS, luckLv: 0, hatchLv: 0,
+      giftT: 0,
+      player: { x: SPAWN.x, y: SPAWN.y, carry: null, stun: 0, facing: 1, moving: false },
+      onTread: false,
+      slots: [], zones: [], dex: {},
+      eggSeq: 0, petSeq: 0, maxZone: -1,
+      stats: { stolen: 0, caught: 0, hatched: 0, sold: 0, escaped: 0 },
+      cd: { gate: 0, full: 0 }
+    };
+    var i, k;
+    for (i = 0; i < MAX_SLOTS; i++) st.slots.push({ pet: null, egg: null });
+    for (k = 0; k < ZONE_COUNT; k++) {
+      var h = guardHome(k);
+      var zone = {
+        nests: NEST_SPOTS.map(function () { return { egg: null, respawn: 0 }; }),
+        guard: { x: h.x, y: h.y, state: 'sleep', t: sleepTime(st, k), face: 1 }
+      };
+      st.zones.push(zone);
+      for (i = 0; i < zone.nests.length; i++) zone.nests[i].egg = rollEgg(st, k);
+    }
+    return st;
+  }
+
+  // ---------- 움직이기 ----------
+  // 잠긴 문(속도가 모자란 구역 입구)을 넘지 못하게 y를 막아요
+  function gateClampY(st, fromY, toY, ev) {
+    for (var k = 1; k < ZONE_COUNT; k++) {
+      if (st.speed >= ZONES[k].req) continue;
+      var gy = zoneStart(k) - PLAYER_R;
+      if (fromY <= gy + 1e-6 && toY > gy) {
+        if (ev && !st.cd.gate) { ev.push({ type: 'gate', zone: k, need: ZONES[k].req }); st.cd.gate = 2.5; }
+        return gy;
+      }
+    }
+    return toY;
+  }
+
+  function movePlayer(st, dt, input, ev) {
+    var p = st.player;
+    if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); p.moving = false; return; }
+    var mx = +input.mx || 0, my = +input.my || 0;
+    var len = Math.hypot(mx, my);
+    if (len > 1) { mx /= len; my /= len; }
+    p.moving = len > 0.05;
+    if (!p.moving) return;
+    if (mx > 0.05) p.facing = 1; else if (mx < -0.05) p.facing = -1;
+    var sp = playerSpeed(st);
+    var nx = clamp(p.x + mx * sp * dt, PLAYER_R, W - PLAYER_R);
+    var ny = clamp(p.y + my * sp * dt, PLAYER_R, WORLD_H - PLAYER_R);
+    ny = gateClampY(st, p.y, ny, ev);
+    p.x = nx; p.y = ny;
+    var k = zoneAt(p.y);
+    if (k > st.maxZone) { st.maxZone = k; ev.push({ type: 'newZone', zone: k }); }
+  }
+
+  // 목표 쪽으로 step만큼 걸어요. 다 왔으면 true
+  function stepToward(g, tx, ty, step, minY) {
+    var dx = tx - g.x, dy = ty - g.y, d = Math.hypot(dx, dy);
+    if (dx > 0.05) g.face = 1; else if (dx < -0.05) g.face = -1;
+    if (d <= step || d < 1e-6) { g.x = tx; g.y = ty; }
+    else { g.x += dx / d * step; g.y += dy / d * step; }
+    if (minY != null && g.y < minY) g.y = minY;
+    return Math.hypot(tx - g.x, ty - g.y) < 0.05;
+  }
+
+  // ---------- 엄마 동물 ----------
+  function caught(st, k, ev) {
+    var p = st.player, c = p.carry, g = st.zones[k].guard;
+    st.zones[c.zone].nests[c.nest].egg = c.egg;   // 알은 둥지로 돌아가요
+    p.carry = null;
+    p.stun = STUN_TIME;
+    var dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1;
+    var ny = clamp(p.y + dy / d * 1.5, PLAYER_R, WORLD_H - PLAYER_R);
+    p.x = clamp(p.x + dx / d * 1.5, PLAYER_R, W - PLAYER_R);
+    p.y = gateClampY(st, p.y, ny, null);
+    g.state = 'return';
+    st.stats.caught += 1;
+    ev.push({ type: 'caught', zone: k, egg: c.egg });
+  }
+
+  function updateGuard(st, k, dt, ev) {
+    var g = st.zones[k].guard, p = st.player;
+    var mine = !!(p.carry && p.carry.zone === k);
+    switch (g.state) {
+      case 'sleep':
+        if ((g.t -= dt) <= 0) { g.state = 'stir'; g.t = stirTime(k); }
+        break;
+      case 'stir':
+        if ((g.t -= dt) <= 0) { g.state = 'look'; g.t = lookTime(k); }
+        break;
+      case 'look':
+        if ((g.t -= dt) <= 0) { g.state = 'sleep'; g.t = sleepTime(st, k); }
+        break;
+      case 'alert':
+        if (!mine) { g.state = 'return'; break; }
+        if ((g.t -= dt) <= 0) { g.state = 'chase'; ev.push({ type: 'chase', zone: k }); }
+        break;
+      case 'chase':
+        if (!mine) { g.state = 'return'; break; }
+        if (p.y < safeLine(k)) {
+          g.state = 'return';
+          st.stats.escaped += 1;
+          ev.push({ type: 'escape', zone: k });
+          break;
+        }
+        stepToward(g, p.x, p.y, guardSpeed(k) * dt, safeLine(k));
+        if (dist(g, p) < CATCH_DIST) caught(st, k, ev);
+        break;
+      case 'return': {
+        var h = guardHome(k);
+        if (stepToward(g, h.x, h.y, guardSpeed(k) * 0.6 * dt, null)) {
+          g.state = 'sleep';
+          g.t = sleepTime(st, k);
+        }
+        break;
+      }
+      default:
+        g.state = 'sleep'; g.t = sleepTime(st, k);
+    }
+  }
+
+  // ---------- 펫 자리 ----------
+  function freeSlot(st) {
+    for (var i = 0; i < st.slotCount; i++) if (!st.slots[i].pet && !st.slots[i].egg) return i;
+    return -1;
+  }
+  function deliver(st, ev) {
+    var p = st.player, c = p.carry;
+    var i = freeSlot(st);
+    if (i < 0) {
+      if (!st.cd.full) { ev.push({ type: 'full' }); st.cd.full = 4; }
+      return false;
+    }
+    var ht = hatchTime(st, c.egg);
+    st.slots[i].egg = { egg: c.egg, left: ht, total: ht };
+    st.zones[c.zone].nests[c.nest].respawn = respawnTime(st);
+    p.carry = null;
+    st.stats.stolen += 1;
+    var g = st.zones[c.zone].guard;
+    if (g.state === 'alert' || g.state === 'chase') g.state = 'return';
+    ev.push({ type: 'deliver', slot: i, egg: c.egg });
+    return true;
+  }
+  function hatchSlot(st, i, ev) {
+    var s = st.slots[i];
+    var pet = makePet(st, s.egg.egg);
+    s.egg = null;
+    s.pet = pet;
+    var sp = speciesId(pet.zone, pet.rarity);
+    var d = st.dex[sp];
+    var isNew = !d;
+    st.dex[sp] = { n: (d ? d.n : 0) + 1, m: Math.max(d ? d.m : 0, pet.mut) };
+    st.stats.hatched += 1;
+    if (ev) ev.push({ type: 'hatch', slot: i, pet: pet, isNew: isNew });
+    return pet;
+  }
+
+  // ---------- 한 틀(프레임) ----------
+  function update(st, dt, input) {
+    var ev = [];
+    if (!(dt > 0)) return ev;
+    dt = Math.min(dt, 0.1);
+    input = input || {};
+    st.t += dt;
+    var key, i, k;
+    for (key in st.cd) if (st.cd[key] > 0) st.cd[key] = Math.max(0, st.cd[key] - dt);
+
+    movePlayer(st, dt, input, ev);
+    var p = st.player;
+
+    st.onTread = inTread(p);
+    if (st.onTread) st.speed += treadGain(st.treadLv) * dt;
+
+    for (k = 0; k < ZONE_COUNT; k++) updateGuard(st, k, dt, ev);
+
+    if (p.carry && p.y < BASE_TOP) deliver(st, ev);
+
+    for (k = 0; k < ZONE_COUNT; k++) {
+      var nests = st.zones[k].nests;
+      for (i = 0; i < nests.length; i++) {
+        var n = nests[i];
+        if (!n.egg && n.respawn > 0) {
+          n.respawn -= dt;
+          if (n.respawn <= 0) { n.respawn = 0; n.egg = rollEgg(st, k); }
+        }
+      }
+    }
+
+    for (i = 0; i < st.slotCount; i++) {
+      var s = st.slots[i];
+      if (s.egg) {
+        s.egg.left -= dt;
+        if (s.egg.left <= 0) hatchSlot(st, i, ev);
+      }
+    }
+
+    st.coins += totalRate(st) * dt;
+    if (st.giftT > 0) st.giftT = Math.max(0, st.giftT - dt);
+    return ev;
+  }
+
+  // ---------- 누르기(행동 버튼) ----------
+  function nearestEgg(st) {
+    var p = st.player, best = null, bd = PICK_DIST;
+    for (var k = 0; k < ZONE_COUNT; k++) {
+      var nests = st.zones[k].nests;
+      for (var i = 0; i < nests.length; i++) {
+        if (!nests[i].egg) continue;
+        var d = dist(p, nestPos(k, i));
+        if (d <= bd) { bd = d; best = { zone: k, nest: i, egg: nests[i].egg }; }
+      }
+    }
+    return best;
+  }
+  function nearSlot(st) {
+    var p = st.player, best = -1, bd = SLOT_NEAR;
+    if (p.y >= BASE_TOP) return -1;
+    for (var i = 0; i < st.slotCount; i++) {
+      if (!st.slots[i].pet) continue;
+      var d = dist(p, slotPos(i));
+      if (d <= bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function nearThing(p, thing, extra) { return dist(p, thing) <= thing.r + extra; }
+
+  // 지금 행동 버튼이 무엇을 하는지: pick / drop / gift / giftWait / shop / pet / null
+  function actionHint(st) {
+    var p = st.player;
+    if (p.carry) {
+      var s0 = nearSlot(st);
+      if (s0 >= 0) return { kind: 'pet', slot: s0 };
+      return { kind: 'drop' };
+    }
+    var e = nearestEgg(st);
+    if (e) return { kind: 'pick', zone: e.zone, nest: e.nest, egg: e.egg };
+    if (p.y < BASE_TOP) {
+      if (nearThing(p, GIFT, 0.7)) return st.giftT <= 0 ? { kind: 'gift' } : { kind: 'giftWait', left: st.giftT };
+      if (nearThing(p, SHOP, 0.7)) return { kind: 'shop' };
+      var s = nearSlot(st);
+      if (s >= 0) return { kind: 'pet', slot: s };
+    }
+    return null;
+  }
+
+  function pickUp(st, ev) {
+    var p = st.player;
+    if (p.carry || p.stun > 0) return false;
+    var e = nearestEgg(st);
+    if (!e) return false;
+    var nest = st.zones[e.zone].nests[e.nest];
+    p.carry = { egg: nest.egg, zone: e.zone, nest: e.nest };
+    nest.egg = null;
+    nest.respawn = -1;          // 알이 나가 있는 동안은 새 알이 안 생겨요
+    var g = st.zones[e.zone].guard;
+    ev.push({ type: 'pick', zone: e.zone, egg: p.carry.egg });
+    if (g.state === 'sleep' || g.state === 'stir') {
+      g.state = 'alert';
+      g.t = ZONES[e.zone].delay;
+      ev.push({ type: 'alert', zone: e.zone });
+    } else {
+      g.state = 'chase';        // 눈 뜨고 있을 때 주우면 바로 쫓아와요
+      ev.push({ type: 'chase', zone: e.zone, spotted: true });
+    }
+    return true;
+  }
+
+  function dropEgg(st, ev) {
+    var p = st.player, c = p.carry;
+    if (!c) return false;
+    st.zones[c.zone].nests[c.nest].egg = c.egg;
+    p.carry = null;
+    var g = st.zones[c.zone].guard;
+    if (g.state === 'alert' || g.state === 'chase') g.state = 'return';
+    ev.push({ type: 'drop', zone: c.zone });
+    return true;
+  }
+
+  function openGift(st, ev) {
+    if (st.giftT > 0) return false;
+    var amount = giftAmount(st);
+    st.coins += amount;
+    st.giftT = GIFT_TIME;
+    ev.push({ type: 'gift', amount: amount });
+    return true;
+  }
+
+  function act(st) {
+    var ev = [];
+    var h = actionHint(st);
+    if (!h) return ev;
+    switch (h.kind) {
+      case 'pick': pickUp(st, ev); break;
+      case 'drop': dropEgg(st, ev); break;
+      case 'gift': openGift(st, ev); break;
+      case 'shop': ev.push({ type: 'openShop' }); break;
+      case 'pet': ev.push({ type: 'openPet', slot: h.slot }); break;
+      default: break;
+    }
+    return ev;
+  }
+
+  function goHome(st) {
+    var p = st.player;
+    if (p.carry) return false;
+    p.x = SPAWN.x; p.y = SPAWN.y; p.stun = 0; p.moving = false;
+    return true;
+  }
+
+  function sellPet(st, i) {
+    if (!(i >= 0 && i < st.slotCount)) return 0;
+    var pet = st.slots[i].pet;
+    if (!pet) return 0;
+    var price = sellPrice(pet);
+    st.coins += price;
+    st.slots[i].pet = null;
+    st.stats.sold += 1;
+    return price;
+  }
+
+  // ---------- 가게 ----------
+  function shopInfo(st) {
+    var tl = st.treadLv, sc = st.slotCount, ll = st.luckLv, hl = st.hatchLv;
+    return [
+      { id: 'tread', icon: '🏃', name: '달리기 기계', lv: tl, max: TREAD_GAIN.length,
+        now: treadGain(tl), next: tl < TREAD_GAIN.length ? treadGain(tl + 1) : null,
+        cost: tl < TREAD_GAIN.length ? TREAD_COST[tl - 1] : null },
+      { id: 'slot', icon: '🪺', name: '펫 자리', lv: sc, max: MAX_SLOTS,
+        now: sc, next: sc < MAX_SLOTS ? sc + 1 : null,
+        cost: sc < MAX_SLOTS ? SLOT_COST[sc - START_SLOTS] : null },
+      { id: 'luck', icon: '🍀', name: '행운 클로버', lv: ll, max: LUCK_COST.length,
+        now: ll, next: ll < LUCK_COST.length ? ll + 1 : null,
+        cost: ll < LUCK_COST.length ? LUCK_COST[ll] : null },
+      { id: 'hatch', icon: '⏱️', name: '빨리 부화', lv: hl, max: HATCH_COST.length,
+        now: hl, next: hl < HATCH_COST.length ? hl + 1 : null,
+        cost: hl < HATCH_COST.length ? HATCH_COST[hl] : null }
+    ];
+  }
+  function buy(st, id) {
+    var item = null;
+    shopInfo(st).forEach(function (it) { if (it.id === id) item = it; });
+    if (!item) return { ok: false, reason: 'unknown' };
+    if (item.cost == null) return { ok: false, reason: 'max' };
+    if (st.coins + 1e-9 < item.cost) return { ok: false, reason: 'coins', need: item.cost - st.coins };
+    st.coins -= item.cost;
+    if (id === 'tread') st.treadLv += 1;
+    else if (id === 'slot') st.slotCount += 1;
+    else if (id === 'luck') st.luckLv += 1;
+    else if (id === 'hatch') {
+      // 지금 부화 중인 알도 같은 비율로 빨라져요
+      for (var i = 0; i < st.slotCount; i++) {
+        var e = st.slots[i].egg;
+        if (e) { e.left *= 0.75; e.total *= 0.75; }
+      }
+      st.hatchLv += 1;
+    }
+    return { ok: true };
+  }
+
+  // ---------- 저장 · 이어하기 ----------
+  function serialize(st, now) {
+    var copy = JSON.parse(JSON.stringify(st));
+    copy.savedAt = typeof now === 'number' ? now : Date.now();
+    return copy;
+  }
+
+  function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
+  function okEgg(e) {
+    return e && typeof e === 'object' && e.zone >= 0 && e.zone < ZONE_COUNT &&
+      e.rarity >= 0 && e.rarity < RARITIES.length && e.size >= 0 && e.size < SIZES.length;
+  }
+  function okPet(pet) { return okEgg(pet) && pet.mut >= 0 && pet.mut < MUTATIONS.length; }
+
+  // 저장한 것을 불러와요. 자리를 비운 동안(최대 30분) 번 동전과 부화도 쳐 줘요.
+  function restore(data, now) {
+    if (!data || typeof data !== 'object' || data.v !== VERSION) return null;
+    var st = newState({ seed: (data.rng >>> 0) || 1 });
+    st.rng = num(data.rng, 1) | 0;
+    st.t = num(data.t, 0);
+    st.coins = Math.max(0, num(data.coins, 0));
+    st.speed = Math.max(START_SPEED, num(data.speed, START_SPEED));
+    st.treadLv = clamp(Math.floor(num(data.treadLv, 1)), 1, TREAD_GAIN.length);
+    st.slotCount = clamp(Math.floor(num(data.slotCount, START_SLOTS)), START_SLOTS, MAX_SLOTS);
+    st.luckLv = clamp(Math.floor(num(data.luckLv, 0)), 0, LUCK_COST.length);
+    st.hatchLv = clamp(Math.floor(num(data.hatchLv, 0)), 0, HATCH_COST.length);
+    st.giftT = clamp(num(data.giftT, 0), 0, GIFT_TIME);
+    st.eggSeq = Math.max(st.eggSeq, num(data.eggSeq, 0));
+    st.petSeq = Math.max(0, num(data.petSeq, 0));
+    st.maxZone = clamp(Math.floor(num(data.maxZone, -1)), -1, ZONE_COUNT - 1);
+    if (data.stats && typeof data.stats === 'object') {
+      Object.keys(st.stats).forEach(function (key) { st.stats[key] = Math.max(0, num(data.stats[key], 0)); });
+    }
+    if (data.dex && typeof data.dex === 'object') {
+      Object.keys(data.dex).forEach(function (key) {
+        var d = data.dex[key], id = Number(key);
+        if (id >= 0 && id < ZONE_COUNT * RARITIES.length && d && d.n > 0) {
+          st.dex[id] = { n: Math.floor(d.n), m: clamp(Math.floor(num(d.m, 0)), 0, MUTATIONS.length - 1) };
+        }
+      });
+    }
+    var i, k;
+    if (Array.isArray(data.slots)) {
+      for (i = 0; i < MAX_SLOTS && i < data.slots.length; i++) {
+        var s = data.slots[i] || {};
+        if (okPet(s.pet)) {
+          var pet = { id: num(s.pet.id, 0), zone: s.pet.zone, rarity: s.pet.rarity, size: s.pet.size, mut: s.pet.mut };
+          pet.rate = petRate(pet);
+          st.slots[i].pet = pet;
+        } else if (s.egg && okEgg(s.egg.egg)) {
+          var tot = Math.max(0.1, num(s.egg.total, 1));
+          st.slots[i].egg = { egg: s.egg.egg, left: clamp(num(s.egg.left, tot), 0, tot), total: tot };
+        }
+      }
+    }
+    if (Array.isArray(data.zones)) {
+      for (k = 0; k < ZONE_COUNT && k < data.zones.length; k++) {
+        var z = data.zones[k];
+        if (!z || !Array.isArray(z.nests)) continue;
+        for (i = 0; i < NEST_SPOTS.length && i < z.nests.length; i++) {
+          var n = z.nests[i];
+          if (n && okEgg(n.egg) && n.egg.zone === k) st.zones[k].nests[i].egg = n.egg;
+        }
+      }
+    }
+    // 들고 있던 알은 둥지로 돌려놓고 우리 집에서 시작해요
+    var pc = data.player && data.player.carry;
+    if (pc && okEgg(pc.egg) && pc.zone === pc.egg.zone && pc.nest >= 0 && pc.nest < NEST_SPOTS.length) {
+      st.zones[pc.zone].nests[pc.nest].egg = pc.egg;
+    }
+    // 빈 둥지는 새 알로 채워요
+    for (k = 0; k < ZONE_COUNT; k++) {
+      st.zones[k].nests.forEach(function (n) { if (!n.egg) { n.egg = rollEgg(st, k); n.respawn = 0; } });
+    }
+
+    // 자리를 비운 동안
+    var away = clamp(((typeof now === 'number' ? now : Date.now()) - num(data.savedAt, now)) / 1000, 0, OFFLINE_CAP);
+    var earned = 0, hatched = [];
+    if (away > 0) {
+      // 먼저 이미 있던 펫이 번 돈, 그다음 부화한 펫은 태어난 뒤부터 번 돈
+      earned += totalRate(st) * away;
+      for (i = 0; i < st.slotCount; i++) {
+        var se = st.slots[i].egg;
+        if (se && se.left <= away) {
+          var after = away - se.left;
+          var pet2 = hatchSlot(st, i, null);
+          earned += pet2.rate * after;
+          hatched.push(pet2);
+        } else if (se) {
+          se.left -= away;
+        }
+      }
+      st.coins += earned;
+      st.giftT = Math.max(0, st.giftT - away);
+    }
+    // 부화 기록은 hatchSlot이 이미 넣었어요. 저장할 때 끝난 알이 남아 있으면 지금 부화
+    for (i = 0; i < st.slotCount; i++) {
+      if (st.slots[i].egg && st.slots[i].egg.left <= 0) hatched.push(hatchSlot(st, i, null));
+    }
+    return { st: st, away: away, earned: earned, hatched: hatched };
+  }
+
+  // ---------- 기록 옮기기 코드 ----------
+  // 다른 기기로 옮기거나 어른에게 보여 줄 때 쓰는 글자 한 줄: EGG1.<내용>.<확인 글자>
+  // 키운 것(동전 · 속도 · 가게 · 펫 자리 · 도감 · 모은 기록)만 담아요. 둥지 알은 받는 쪽에서 새로 놓여요.
+  // 영어 · 숫자 · - _ . 만 써서 메신저나 메모장에 붙여도 안 깨져요(줄바꿈 · 띄어쓰기는 받을 때 지워요).
+  var CODE_TAG = 'EGG1';
+  var NAME_MAX = 8;
+  var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  var STAT_KEYS = ['stolen', 'caught', 'hatched', 'sold', 'escaped'];
+
+  function utf8Bytes(s) {
+    var bin = unescape(encodeURIComponent(s)), out = [];
+    for (var i = 0; i < bin.length; i++) out.push(bin.charCodeAt(i));
+    return out;
+  }
+  function utf8Text(bytes) {
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(bin));
+  }
+  function b64Encode(bytes) {
+    var out = '';
+    for (var i = 0; i < bytes.length; i += 3) {
+      var n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
+      var left = bytes.length - i;
+      out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (left > 1 ? B64[(n >> 6) & 63] : '') + (left > 2 ? B64[n & 63] : '');
+    }
+    return out;
+  }
+  function b64Decode(s) {
+    var out = [], buf = 0, bits = 0;
+    for (var i = 0; i < s.length; i++) {
+      var v = B64.indexOf(s[i]);
+      if (v < 0) return null;
+      buf = (buf << 6) | v; bits += 6;
+      if (bits >= 8) { bits -= 8; out.push((buf >> bits) & 255); }
+    }
+    return out;
+  }
+  function checksum(bytes) {   // FNV-1a 32비트 → 36진수
+    var h = 0x811c9dc5;
+    for (var i = 0; i < bytes.length; i++) { h ^= bytes[i]; h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(36);
+  }
+  function cleanName(name) {
+    var s = String(name == null ? '' : name).replace(/[\u0000-\u001f<>]/g, '').trim();
+    return Array.from(s).slice(0, NAME_MAX).join('') || '살금이';
+  }
+  function r1(n) { return Math.round(n * 10) / 10; }
+
+  function exportCode(st, name, now) {
+    var dex = Object.keys(st.dex).map(function (id) { return [Number(id), st.dex[id].n, st.dex[id].m]; });
+    var slots = st.slots.map(function (s) {
+      if (s.pet) return [0, s.pet.zone, s.pet.rarity, s.pet.size, s.pet.mut, s.pet.id];
+      if (s.egg) return [1, s.egg.egg.zone, s.egg.egg.rarity, s.egg.egg.size, r1(s.egg.left), r1(s.egg.total), s.egg.egg.id];
+      return 0;
+    });
+    while (slots.length && slots[slots.length - 1] === 0) slots.pop();
+    var p = {
+      n: cleanName(name), at: typeof now === 'number' ? now : Date.now(),
+      r: st.rng, t: Math.floor(st.t), c: Math.floor(st.coins), s: Math.floor(st.speed),
+      lv: [st.treadLv, st.slotCount, st.luckLv, st.hatchLv], g: Math.floor(st.giftT), z: st.maxZone,
+      q: [st.eggSeq, st.petSeq], k: STAT_KEYS.map(function (key) { return st.stats[key]; }),
+      d: dex, p: slots
+    };
+    var bytes = utf8Bytes(JSON.stringify(p));
+    return CODE_TAG + '.' + b64Encode(bytes) + '.' + checksum(bytes);
+  }
+
+  // 붙여 넣은 글자 → { ok, name, savedAt, data(restore에 넣을 저장) } 또는 { ok:false, error }
+  // error: 'empty'(비었음) · 'format'(코드가 아님) · 'broken'(잘렸거나 바뀜)
+  function importCode(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, '');
+    if (!s) return { ok: false, error: 'empty' };
+    var m = /EGG(\d+)\.([A-Za-z0-9_-]+)\.([0-9a-z]+)/.exec(s);
+    if (!m) return { ok: false, error: s.indexOf('EGG') >= 0 ? 'broken' : 'format' };
+    if (m[1] !== CODE_TAG.slice(3)) return { ok: false, error: 'format' };
+    var bytes = b64Decode(m[2]);
+    if (!bytes || checksum(bytes) !== m[3]) return { ok: false, error: 'broken' };
+    var p;
+    try { p = JSON.parse(utf8Text(bytes)); } catch (e) { return { ok: false, error: 'broken' }; }
+    if (!p || typeof p !== 'object') return { ok: false, error: 'broken' };
+
+    var lv = Array.isArray(p.lv) ? p.lv : [], q = Array.isArray(p.q) ? p.q : [], k = Array.isArray(p.k) ? p.k : [];
+    var data = {
+      v: VERSION, rng: num(p.r, 1), t: num(p.t, 0), coins: num(p.c, 0), speed: num(p.s, START_SPEED),
+      treadLv: lv[0], slotCount: lv[1], luckLv: lv[2], hatchLv: lv[3], giftT: num(p.g, 0),
+      maxZone: num(p.z, -1), eggSeq: num(q[0], 0), petSeq: num(q[1], 0),
+      stats: {}, dex: {}, slots: [], zones: [], player: null, savedAt: num(p.at, Date.now())
+    };
+    STAT_KEYS.forEach(function (key, i) { data.stats[key] = num(k[i], 0); });
+    (Array.isArray(p.d) ? p.d : []).forEach(function (d) {
+      if (Array.isArray(d)) data.dex[d[0]] = { n: d[1], m: d[2] };
+    });
+    (Array.isArray(p.p) ? p.p : []).forEach(function (x, i) {
+      var slot = {};
+      if (Array.isArray(x) && x[0] === 0) slot.pet = { zone: x[1], rarity: x[2], size: x[3], mut: x[4], id: num(x[5], 0) };
+      else if (Array.isArray(x) && x[0] === 1) slot.egg = { egg: { id: num(x[6], 0), zone: x[1], rarity: x[2], size: x[3] }, left: x[4], total: x[5] };
+      data.slots[i] = slot;
+    });
+    // 한 번 읽어 봐서 이상하면 받지 않아요
+    var check;
+    try { check = restore(data, data.savedAt); } catch (e) { check = null; }
+    if (!check) return { ok: false, error: 'broken' };
+    return { ok: true, name: cleanName(p.n), savedAt: data.savedAt, data: data };
+  }
+
+  // ---------- 숫자 읽기 쉽게 (만 · 억 · 조) ----------
+  function fmt(n) {
+    n = Math.floor(Math.max(0, n || 0));
+    var units = [[1e16, '경'], [1e12, '조'], [1e8, '억'], [1e4, '만']];
+    for (var i = 0; i < units.length; i++) {
+      if (n >= units[i][0]) {
+        var v = n / units[i][0];
+        var s = v >= 100 ? String(Math.floor(v)) : String(Math.floor(v * 10) / 10);
+        return s + units[i][1];
+      }
+    }
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  return {
+    VERSION: VERSION, W: W, WORLD_H: WORLD_H, BASE_TOP: BASE_TOP, SPAWN: SPAWN,
+    ZONES: ZONES, RARITIES: RARITIES, SIZES: SIZES, MUTATIONS: MUTATIONS,
+    NEST_SPOTS: NEST_SPOTS, TREAD: TREAD, SHOP: SHOP, GIFT: GIFT,
+    START_SPEED: START_SPEED, START_SLOTS: START_SLOTS, MAX_SLOTS: MAX_SLOTS,
+    CATCH_DIST: CATCH_DIST, PICK_DIST: PICK_DIST, PLAYER_R: PLAYER_R,
+    STIR_TIME: STIR_TIME, LOOK_TIME: LOOK_TIME, GIFT_TIME: GIFT_TIME, OFFLINE_CAP: OFFLINE_CAP,
+    TREAD_GAIN: TREAD_GAIN, TREAD_COST: TREAD_COST, SLOT_COST: SLOT_COST, LUCK_COST: LUCK_COST, HATCH_COST: HATCH_COST,
+    newState: newState, update: update, act: act, actionHint: actionHint,
+    pickUp: function (st) { var ev = []; pickUp(st, ev); return ev; },
+    dropEgg: function (st) { var ev = []; dropEgg(st, ev); return ev; },
+    goHome: goHome, sellPet: sellPet, sellPrice: sellPrice, shopInfo: shopInfo, buy: buy,
+    serialize: serialize, restore: restore, exportCode: exportCode, importCode: importCode, NAME_MAX: NAME_MAX,
+    moveSpeed: moveSpeed, playerSpeed: playerSpeed, guardSpeed: guardSpeed, gateSpeed: gateSpeed,
+    zoneStart: zoneStart, zoneEnd: zoneEnd, zoneAt: zoneAt, leash: leash, safeLine: safeLine,
+    sleepRange: sleepRange, stirTime: stirTime, lookTime: lookTime, PET_COUNT: ZONE_COUNT * RARITIES.length,
+    nestPos: nestPos, guardHome: guardHome, slotPos: slotPos, inTread: inTread, treadGain: treadGain,
+    species: species, speciesId: speciesId, petRate: petRate, hatchTime: hatchTime, totalRate: totalRate,
+    giftAmount: giftAmount, freeSlot: freeSlot, nearestEgg: nearestEgg, rollEgg: rollEgg, makePet: makePet,
+    fmt: fmt
+  };
+}));
+
+</script>
+  <script>
+/* 알 훔치기 대작전 — 놀이 시간 잠금 규칙 (화면과 따로 · Node에서 테스트)
+ *
+ * - 어른이 비밀번호 4자리로 「지금부터 ○분」 놀 시간을 줘요. 시간은 진짜 시계로 흘러가요.
+ * - 시간이 끝나면 잠겨요. 어른이 다시 시간을 주거나 「제한 없이」로 바꾸기 전에는 못 해요.
+ * - 처음에는 제한 없음(잠금 꺼짐)이에요. 기기 하나(주소 하나)에 잠금 하나 — 사람을 바꿔도 같아요.
+ * - 비밀번호를 잊으면: 화면의 「물음 번호」 6자리 → 컴퓨터의 tools/lock-reset.js가 「답 번호」를 알려 줘요.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.EggLock = factory();
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var KEY = 'egg-heist.lock.v1';      // 게임 기록(egg-heist.v1)과 따로 저장해요
+  var MIN = 60 * 1000;
+  var CHOICES = [10, 30, 60, 90];     // 어른이 고르는 놀 시간(분)
+  var WARN = [10, 5, 1];              // 이만큼 남았을 때 알려 줘요(분)
+  var BACK_SLACK = 5 * MIN;           // 시계가 이보다 많이 뒤로 가면 잠가요(시계 돌리기 막기)
+  var PIN_LEN = 4, ASK_LEN = 6;
+
+  function fnv(str) {
+    var h = 0x811c9dc5;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h >>> 0;
+  }
+  function digits(n, len) {
+    var s = String(n % Math.pow(10, len));
+    while (s.length < len) s = '0' + s;
+    return s;
+  }
+  function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
+
+  // ---------- 저장 모양 ----------
+  // pin: 비밀번호를 바꾼 글자(숫자 그대로는 저장하지 않아요) · until: 이때까지 놀 수 있어요(null = 제한 없음)
+  // from: 시간을 준 때(시계를 뒤로 돌렸는지 보려고)
+  function fresh() { return { v: 1, pin: null, until: null, from: null }; }
+  function parse(text) {
+    var o = null;
+    try { o = JSON.parse(text); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object' || o.v !== 1) return fresh();
+    var L = fresh();
+    if (typeof o.pin === 'string' && /^[0-9a-z]{2,16}$/.test(o.pin)) L.pin = o.pin;
+    L.until = num(o.until);
+    L.from = L.until == null ? null : num(o.from);
+    return L;
+  }
+  function stringify(L) { return JSON.stringify({ v: 1, pin: L.pin, until: L.until, from: L.from }); }
+
+  // ---------- 비밀번호 ----------
+  function validPin(pin) { return typeof pin === 'string' && /^\d{4}$/.test(pin); }
+  function hashPin(pin) {
+    return fnv('egg-heist/pin/' + pin).toString(36) + fnv(pin + '/살금이/' + pin.split('').reverse().join('')).toString(36);
+  }
+  function hasPin(L) { return !!L.pin; }
+  function setPin(L, pin) {
+    if (!validPin(pin)) return false;
+    L.pin = hashPin(pin);
+    return true;
+  }
+  function checkPin(L, pin) { return !!L.pin && validPin(pin) && L.pin === hashPin(pin); }
+
+  // ---------- 놀 시간 ----------
+  function limited(L) { return L.until != null; }
+  function grant(L, minutes, now) {
+    if (!(minutes > 0)) throw new Error('놀 시간은 0분보다 커야 해요');
+    L.until = now + minutes * MIN;
+    L.from = now;
+  }
+  function unlimit(L) { L.until = null; L.from = null; }
+  function stopNow(L, now) { L.until = now; L.from = now; }
+  // 남은 시간(밀리초). 제한 없으면 Infinity, 끝났으면 0
+  function left(L, now) {
+    if (L.until == null) return Infinity;
+    if (L.from != null && now < L.from - BACK_SLACK) return 0;
+    return Math.max(0, L.until - now);
+  }
+  function locked(L, now) { return left(L, now) <= 0; }
+  // 지난번 남은 시간 → 지금 남은 시간 사이에 넘은 알림(분). 여러 개를 한꺼번에 넘으면 가장 작은 것. 없으면 0
+  function warnAt(prev, cur) {
+    if (prev == null || !isFinite(prev) || !isFinite(cur) || cur <= 0) return 0;
+    var hit = 0;
+    WARN.forEach(function (m) { if (prev > m * MIN && cur <= m * MIN) hit = m; });
+    return hit;
+  }
+
+  // ---------- 글자 ----------
+  function fmtLeft(ms) {
+    if (!isFinite(ms)) return '∞';
+    var sec = Math.max(0, Math.ceil(ms / 1000));
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    var ss = (s < 10 ? '0' : '') + s;
+    return h ? h + ':' + (m < 10 ? '0' : '') + m + ':' + ss : m + ':' + ss;
+  }
+  function label(minutes) {
+    var h = Math.floor(minutes / 60), m = minutes % 60;
+    if (!h) return m + '분';
+    return h + '시간' + (m ? ' ' + m + '분' : '');
+  }
+
+  // ---------- 비밀번호를 잊었을 때 ----------
+  function newAsk(rand) {
+    var r = rand || Math.random, s = '';
+    for (var i = 0; i < ASK_LEN; i++) s += Math.floor(r() * 10) % 10;
+    return s;
+  }
+  function answer(ask) { return digits(fnv('egg-heist/열쇠/' + ask + '/다시 정해요'), ASK_LEN); }
+  function checkAnswer(ask, ans) { return /^\d{6}$/.test(String(ask)) && String(ans) === answer(String(ask)); }
+  function reset(L) { L.pin = null; L.until = null; L.from = null; }
+
+  return {
+    KEY: KEY, CHOICES: CHOICES, WARN: WARN, PIN_LEN: PIN_LEN, ASK_LEN: ASK_LEN,
+    fresh: fresh, parse: parse, stringify: stringify,
+    validPin: validPin, hasPin: hasPin, setPin: setPin, checkPin: checkPin,
+    limited: limited, grant: grant, unlimit: unlimit, stopNow: stopNow, left: left, locked: locked, warnAt: warnAt,
+    fmtLeft: fmtLeft, label: label,
+    newAsk: newAsk, answer: answer, checkAnswer: checkAnswer, reset: reset
+  };
+}));
+
+</script>
+  <script>
+/* 알 훔치기 대작전 — 저장 · 소리 · 작은 도우미 */
+(function (root) {
+  'use strict';
+  var U = {};
+
+  // ---------- 저장(브라우저 안) ----------
+  U.storeGet = function (k) { try { return root.localStorage.getItem(k); } catch (e) { return null; } };
+  U.storeSet = function (k, v) { try { root.localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+
+  // ---------- 글자 ----------
+  U.esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  };
+  // 받침이 있으면 a(이/을/은), 없으면 b(가/를/는)
+  U.josa = function (word, a, b) {
+    var s = String(word);
+    var c = s.charCodeAt(s.length - 1);
+    if (c >= 0xAC00 && c <= 0xD7A3) return s + (((c - 0xAC00) % 28) ? a : b);
+    return s + b;
+  };
+  U.clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  U.mmss = function (sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  };
+
+  // ---------- 소리(인터넷 없이, 그 자리에서 만든 삑 소리) ----------
+  var actx = null;
+  var muted = false;
+  U.setMuted = function (m) { muted = !!m; };
+  U.isMuted = function () { return muted; };
+  U.unlock = function () {
+    if (!actx) {
+      try { actx = new (root.AudioContext || root.webkitAudioContext)(); } catch (e) { actx = null; }
+    }
+    if (actx && actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+  };
+  function beep(freq, dur, type, vol, slideTo, delay) {
+    if (muted || !actx) return;
+    try {
+      var t0 = actx.currentTime + (delay || 0);
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      var v = vol == null ? 0.12 : vol;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(v, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  }
+  function notes(list, step, type, vol) {
+    list.forEach(function (f, i) { beep(f, step * 1.6, type || 'triangle', vol, null, i * step); });
+  }
+  U.sfx = {
+    click: function () { beep(660, 0.06, 'triangle', 0.08); },
+    pick: function () { beep(520, 0.14, 'square', 0.07, 980); },
+    alert: function () { beep(880, 0.12, 'square', 0.08); beep(660, 0.12, 'square', 0.08, null, 0.14); beep(880, 0.12, 'square', 0.08, null, 0.28); },
+    chase: function () { beep(220, 0.25, 'sawtooth', 0.07, 160); },
+    thump: function () { beep(95, 0.12, 'sine', 0.22); beep(80, 0.1, 'sine', 0.16, null, 0.16); },
+    caught: function () { beep(420, 0.35, 'sawtooth', 0.08, 120); },
+    escape: function () { notes([523, 659, 784, 1046], 0.08, 'triangle', 0.1); },
+    deliver: function () { notes([784, 1046], 0.09, 'triangle', 0.1); },
+    hatch: function (isNew) {
+      notes([523, 659, 784, 1046], 0.07, 'triangle', 0.1);
+      if (isNew) notes([1318, 1568, 2093], 0.07, 'sine', 0.07);
+    },
+    gift: function () { notes([988, 1318, 988, 1568], 0.06, 'square', 0.06); },
+    buy: function () { beep(988, 0.08, 'square', 0.06); beep(1318, 0.16, 'square', 0.06, null, 0.08); },
+    sell: function () { notes([784, 659, 1046], 0.07, 'triangle', 0.09); },
+    nope: function () { beep(180, 0.18, 'square', 0.06, 140); },
+    tick: function (lv) { beep(300 + lv * 40, 0.03, 'triangle', 0.025); },
+    zone: function () { notes([392, 523, 659, 784, 1046], 0.09, 'triangle', 0.09); }
+  };
+
+  root.EggUtil = U;
+}(typeof globalThis !== 'undefined' ? globalThis : this));
+
+</script>
+  <script>
+/* 알 훔치기 대작전 — 그리기(캔버스). 규칙은 건드리지 않고 상태를 보기만 해요. */
+(function (root) {
+  'use strict';
+  var E = root.EggEngine;
+
+  var EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Segoe UI Symbol",sans-serif';
+  var TEXT_FONT = '"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif';
+
+  // 구역마다 땅 색과 꾸미기
+  var THEMES = [
+    { a: '#5e9c48', b: '#579342', deco: ['🍄', '🌳', '🍄', '🌿', '🌳'] },          // 버섯 숲
+    { a: '#93d26b', b: '#88c761', deco: ['🌼', '🌷', '🌸', '🌻', '🌷'] },          // 꽃밭 언덕
+    { a: '#f1dc9f', b: '#ead291', deco: ['🌴', '🐚', '⛱️', '🌴', '🐚'] },          // 모래 바닷가
+    { a: '#e7f2fb', b: '#d9e9f6', deco: ['🌲', '❄️', '⛄', '🧊', '🌲'] },          // 얼음 골짜기
+    { a: '#5b3c33', b: '#52352d', deco: ['🪨', '🔥', '🪨', '🌋', '🔥'] },          // 불꽃 화산
+    { a: '#2e2754', b: '#28224b', deco: ['⭐', '🪐', '🌟', '☄️', '⭐'] },          // 달나라
+    { a: '#f6c6da', b: '#f0b9d0', deco: ['🍭', '🍬', '🧁', '🍩', '🍭'] },          // 사탕 마을
+    { a: '#e2b866', b: '#d8ad5b', deco: ['🌾', '🌳', '🌾', '🌴', '🌳'] },          // 노을 초원
+    { a: '#2f7a3a', b: '#2a7034', deco: ['🌴', '🌿', '🍌', '🌺', '🌴'] },          // 초록 밀림
+    { a: '#cfe0ff', b: '#c2d6fb', deco: ['☁️', '🏰', '☁️', '🌈', '☁️'] },          // 구름 성
+    { a: '#3a3050', b: '#332a47', deco: ['💎', '🔮', '💎', '🕯️', '🍄'] },          // 보석 동굴
+    { a: '#f3e3ff', b: '#ead6fb', deco: ['🌈', '🏰', '✨', '👑', '🌈'],            // 무지개 왕국
+      bands: [['#ffd9d9', '#ffcfcf'], ['#ffe8c9', '#ffe0ba'], ['#fff6c4', '#fff1b0'],
+        ['#dcf6d2', '#d0f1c4'], ['#d5eaff', '#c7e2ff'], ['#e8ddff', '#ded1ff']] }
+  ];
+  var BASE_COL = ['#86c763', '#7fbf5c'];
+  var PATH_COL = ['#6aa850', '#64a04b'];
+  var ROAD = '#cfa96d', ROAD_EDGE = '#b58f55';
+
+  var cache = {};
+  var dprNow = 1;
+  function clearCache() { cache = {}; }
+
+  function emojiImg(ch, px) {
+    var bucket = Math.max(8, Math.round(px / 4) * 4);
+    var key = ch + '|' + bucket;
+    var c = cache[key];
+    if (c) return c;
+    c = document.createElement('canvas');
+    var s = Math.ceil(bucket * 1.4);
+    c.width = s; c.height = s;
+    var g = c.getContext('2d');
+    g.font = bucket + 'px ' + EMOJI_FONT;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(ch, s / 2, s / 2 + bucket * 0.07);
+    cache[key] = c;
+    return c;
+  }
+  // (x, y) 가운데에 크기 px로 그림 글자를 그려요
+  function emoji(ctx, ch, x, y, px, flip, alpha) {
+    var img = emojiImg(ch, px * dprNow);
+    var s = img.width / dprNow * (px * dprNow) / (Math.max(8, Math.round(px * dprNow / 4) * 4));
+    ctx.save();
+    if (alpha != null) ctx.globalAlpha *= alpha;
+    ctx.translate(x, y);
+    if (flip) ctx.scale(-1, 1);
+    ctx.drawImage(img, -s / 2, -s / 2, s, s);
+    ctx.restore();
+  }
+
+  function text(ctx, str, x, y, px, color, opts) {
+    opts = opts || {};
+    ctx.save();
+    ctx.font = (opts.weight || '800') + ' ' + px + 'px ' + TEXT_FONT;
+    ctx.textAlign = opts.align || 'center';
+    ctx.textBaseline = 'middle';
+    if (opts.stroke) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = opts.strokeW || Math.max(2, px * 0.22);
+      ctx.strokeStyle = opts.stroke;
+      ctx.strokeText(str, x, y);
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(str, x, y);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // 0~1 사이 고정 난수(자리마다 늘 같은 값)
+  function hash(a, b) {
+    var h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  // ---------- 꾸미기 자리(한 번만 만들어요) ----------
+  var decor = [];
+  (function makeDecor() {
+    var k, j;
+    for (k = 0; k < E.ZONES.length; k++) {
+      var z0 = E.zoneStart(k), th = THEMES[k];
+      for (j = 0; j < 16; j++) {
+        var left = j % 2 === 0;
+        var x = left ? 0.7 + hash(k * 31 + j, 1) * 1.6 : E.W - 0.7 - hash(k * 31 + j, 2) * 1.6;
+        if (k === 2 && !left) x = E.W - 3.6 - hash(k * 31 + j, 2) * 0.8; // 바닷가 오른쪽은 바다
+        var y = z0 + 0.8 + (j / 16) * 18.6 + hash(k * 31 + j, 3) * 0.8;
+        decor.push({ x: x, y: y, ch: th.deco[j % th.deco.length], s: 0.8 + hash(k, j) * 0.5 });
+      }
+    }
+    // 길가 나무
+    for (k = -1; k < E.ZONES.length; k++) {
+      var y0 = k < 0 ? E.BASE_TOP : E.zoneEnd(k);
+      var y1 = k < 0 ? E.zoneStart(0) : (k + 1 < E.ZONES.length ? E.zoneStart(k + 1) : E.WORLD_H);
+      for (var y = y0 + 0.8; y < y1 - 0.3; y += 1.7) {
+        decor.push({ x: 1.2 + hash(k + 9, Math.floor(y * 10)) * 4.5, y: y, ch: '🌲', s: 1.1 });
+        decor.push({ x: E.W - 1.2 - hash(k + 19, Math.floor(y * 10)) * 4.5, y: y + 0.6, ch: '🌳', s: 1.1 });
+      }
+    }
+    decor.sort(function (a, b) { return b.y - a.y; });
+  }());
+
+  function regionOf(y) {
+    if (y < E.BASE_TOP) return { kind: 'base' };
+    var k = E.zoneAt(y);
+    if (k >= 0) return { kind: 'zone', k: k };
+    return { kind: 'path' };
+  }
+
+  // ---------- 알 ----------
+  function eggPath(ctx, x, y, rx, ry) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry * 1.12, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry * 0.88, 0, 0, Math.PI);
+    ctx.closePath();
+  }
+  function drawEgg(ctx, x, y, px, egg, time, opts) {
+    opts = opts || {};
+    var sc = E.SIZES[egg.size].scale;
+    var rx = px * 0.3 * sc, ry = px * 0.38 * sc;
+    var r = E.RARITIES[egg.rarity];
+    ctx.save();
+    // 반짝이(전설 · 신비)
+    if (egg.rarity >= 3 && !opts.flat) {
+      var glow = ctx.createRadialGradient(x, y, ry * 0.4, x, y, ry * 2.1);
+      glow.addColorStop(0, egg.rarity === 4 ? 'rgba(255,140,230,0.55)' : 'rgba(255,220,90,0.55)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(x, y, ry * 2.1, 0, Math.PI * 2); ctx.fill();
+    }
+    eggPath(ctx, x, y, rx, ry);
+    if (egg.rarity === 4) {
+      var gr = ctx.createLinearGradient(x - rx, y - ry, x + rx, y + ry);
+      var h0 = (time * 90) % 360;
+      for (var i = 0; i <= 4; i++) gr.addColorStop(i / 4, 'hsl(' + ((h0 + i * 70) % 360) + ',90%,68%)');
+      ctx.fillStyle = gr;
+    } else {
+      ctx.fillStyle = r.color;
+    }
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, px * 0.045);
+    ctx.strokeStyle = 'rgba(60,40,20,0.55)';
+    ctx.stroke();
+    // 점무늬
+    ctx.fillStyle = egg.rarity === 0 ? 'rgba(170,140,100,0.45)' : 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.arc(x + rx * 0.35, y + ry * 0.2, rx * 0.17, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x - rx * 0.3, y + ry * 0.45, rx * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + rx * 0.05, y - ry * 0.45, rx * 0.1, 0, Math.PI * 2); ctx.fill();
+    // 빛
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.ellipse(x - rx * 0.38, y - ry * 0.38, rx * 0.16, ry * 0.24, -0.5, 0, Math.PI * 2); ctx.fill();
+    if (egg.rarity >= 3 && !opts.flat) {
+      var tw = (Math.sin(time * 6 + egg.id) + 1) / 2;
+      emoji(ctx, '✨', x + rx * 0.9, y - ry * 0.9, px * 0.35 * (0.7 + tw * 0.4), false, 0.5 + tw * 0.5);
+    }
+    ctx.restore();
+  }
+
+  function drawNest(ctx, x, y, px) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.beginPath(); ctx.ellipse(x, y + px * 0.18, px * 0.62, px * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8a5a2b';
+    ctx.beginPath(); ctx.ellipse(x, y + px * 0.12, px * 0.56, px * 0.27, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5e3b1a';
+    ctx.beginPath(); ctx.ellipse(x, y + px * 0.08, px * 0.38, px * 0.16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#b07a3e';
+    ctx.lineWidth = Math.max(1, px * 0.04);
+    for (var i = 0; i < 7; i++) {
+      var a = i / 7 * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * px * 0.42, y + px * 0.12 + Math.sin(a) * px * 0.2);
+      ctx.lineTo(x + Math.cos(a + 0.7) * px * 0.58, y + px * 0.12 + Math.sin(a + 0.7) * px * 0.27);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function shadow(ctx, x, y, w) {
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath(); ctx.ellipse(x, y, w, w * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // ---------- 화면 → 땅 좌표 ----------
+  function screenToWorld(v, px, py) {
+    return { x: (px - v.w / 2) / v.T + v.camX, y: (v.h / 2 - py) / v.T + v.camY };
+  }
+
+  // ---------- 그리기 ----------
+  function render(ctx, st, v) {
+    dprNow = v.dpr || 1;
+    var T = v.T, w = v.w, h = v.h, time = v.time;
+    var shx = 0, shy = 0;
+    if (v.shake > 0) { shx = (Math.random() - 0.5) * 12 * v.shake; shy = (Math.random() - 0.5) * 12 * v.shake; }
+    var camX = v.camX, camY = v.camY;
+    function SX(x) { return (x - camX) * T + w / 2 + shx; }
+    function SY(y) { return h / 2 - (y - camY) * T + shy; }
+    var yTop = camY + h / 2 / T + 2, yBot = camY - h / 2 / T - 2;
+    var xL = camX - w / 2 / T - 2, xR = camX + w / 2 / T + 2;
+    function visible(x, y, m) { return y > yBot - m && y < yTop + m && x > xL - m && x < xR + m; }
+
+    // 바깥 숲
+    ctx.fillStyle = '#2d5a2a';
+    ctx.fillRect(0, 0, w, h);
+
+    // 땅(한 줄씩)
+    var ty0 = Math.max(-3, Math.floor(yBot)), ty1 = Math.min(Math.ceil(E.WORLD_H), Math.ceil(yTop));
+    var tx0 = Math.max(0, Math.floor(xL)), tx1 = Math.min(E.W, Math.ceil(xR));
+    for (var ty = ty0; ty < ty1; ty++) {
+      var reg = regionOf(ty + 0.5);
+      var cols = ty < 0 ? ['#4d8a3c', '#488437'] : reg.kind === 'base' ? BASE_COL : reg.kind === 'path' ? PATH_COL : [THEMES[reg.k].a, THEMES[reg.k].b];
+      if (reg.kind === 'zone' && THEMES[reg.k].bands) {   // 무지개 왕국: 무지개 띠
+        var bands = THEMES[reg.k].bands;
+        cols = bands[Math.min(bands.length - 1, Math.floor((ty - E.zoneStart(reg.k)) / (E.zoneEnd(reg.k) - E.zoneStart(reg.k)) * bands.length))];
+      }
+      for (var tx = tx0; tx < tx1; tx++) {
+        ctx.fillStyle = cols[(tx + ty) & 1];
+        ctx.fillRect(Math.floor(SX(tx)), Math.floor(SY(ty + 1)), Math.ceil(T) + 1, Math.ceil(T) + 1);
+      }
+    }
+    // 반짝이: 달나라 별 · 보석 동굴 보석 빛
+    function twinkle(k, rgb, count, size) {
+      var z0 = E.zoneStart(k), zh = E.zoneEnd(k) - z0;
+      if (!(yTop > z0 && yBot < z0 + zh)) return;
+      for (var si = 0; si < count; si++) {
+        var stx = hash(si + k * 101, 7) * E.W, sty = z0 + hash(si + k * 101, 8) * zh;
+        if (!visible(stx, sty, 1)) continue;
+        var tw = (Math.sin(time * 2 + si) + 1) / 2;
+        ctx.fillStyle = 'rgba(' + rgb[si % rgb.length] + ',' + (0.3 + tw * 0.6) + ')';
+        ctx.beginPath(); ctx.arc(SX(stx), SY(sty), Math.max(1, T * size), 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    twinkle(10, ['255,140,220', '120,230,255', '190,160,255'], 45, 0.07);
+    var moon = E.zoneStart(5);
+    twinkle(5, ['255,255,220'], 60, 0.05);
+    if (yTop > moon && yBot < E.zoneEnd(5)) {
+      // 구덩이
+      [[5, 3], [19, 8], [8, 18], [16, 13.5]].forEach(function (c) {
+        if (!visible(c[0], moon + c[1], 2)) return;
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath(); ctx.ellipse(SX(c[0]), SY(moon + c[1]), T * 0.9, T * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    // 바닷가의 바다
+    var beach = E.zoneStart(2);
+    if (yTop > beach - 1 && yBot < E.zoneEnd(2) + 1) {
+      ctx.fillStyle = '#5bbbe8';
+      ctx.fillRect(SX(E.W - 2.4), SY(E.zoneEnd(2)), 2.4 * T + 2, 20 * T);
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = Math.max(2, T * 0.08);
+      ctx.beginPath();
+      for (var wy = 0; wy <= 20; wy += 0.25) {
+        var wx = E.W - 2.4 + Math.sin(wy * 2 + time * 2) * 0.15;
+        if (wy === 0) ctx.moveTo(SX(wx), SY(beach + wy)); else ctx.lineTo(SX(wx), SY(beach + wy));
+      }
+      ctx.stroke();
+    }
+    // 화산 용암
+    var vol = E.zoneStart(4);
+    if (yTop > vol - 1 && yBot < E.zoneEnd(4) + 1) {
+      [[2, 7], [22, 9], [3, 16], [21, 17]].forEach(function (c, i) {
+        if (!visible(c[0], vol + c[1], 3)) return;
+        var pulse = 0.85 + Math.sin(time * 3 + i) * 0.1;
+        ctx.fillStyle = '#ff6a2a';
+        ctx.beginPath(); ctx.ellipse(SX(c[0]), SY(vol + c[1]), T * 1.2 * pulse, T * 0.7 * pulse, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffc04a';
+        ctx.beginPath(); ctx.ellipse(SX(c[0]), SY(vol + c[1]), T * 0.6 * pulse, T * 0.3 * pulse, 0, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    // 얼음 반짝이 웅덩이
+    var ice = E.zoneStart(3);
+    if (yTop > ice - 1 && yBot < E.zoneEnd(3) + 1) {
+      [[3, 8], [21, 6], [9, 2], [16, 18]].forEach(function (c) {
+        if (!visible(c[0], ice + c[1], 3)) return;
+        ctx.fillStyle = 'rgba(140,200,255,0.55)';
+        ctx.beginPath(); ctx.ellipse(SX(c[0]), SY(ice + c[1]), T * 1.3, T * 0.6, 0.3, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+
+    // 길(흙길)
+    function road(y0, y1, x0, x1) {
+      if (y1 < yBot || y0 > yTop) return;
+      ctx.fillStyle = ROAD_EDGE;
+      ctx.fillRect(SX(x0 - 0.15), SY(y1), (x1 - x0 + 0.3) * T, (y1 - y0) * T);
+      ctx.fillStyle = ROAD;
+      ctx.fillRect(SX(x0), SY(y1), (x1 - x0) * T, (y1 - y0) * T);
+    }
+    road(4.5, E.BASE_TOP, 11.2, 14.8);
+    road(E.BASE_TOP, E.zoneStart(0) + 1, 10, 14);
+    for (var rk = 0; rk < E.ZONES.length - 1; rk++) road(E.zoneEnd(rk) - 1, E.zoneStart(rk + 1) + 1, 10, 14);
+
+    // 엄마 동물이 쫓을 때: 안전선
+    var chaseK = -1;
+    if (st.player.carry) {
+      var gk = st.zones[st.player.carry.zone].guard;
+      if (gk.state === 'chase' || gk.state === 'alert') chaseK = st.player.carry.zone;
+    }
+    if (chaseK >= 0) {
+      var sl = E.safeLine(chaseK);
+      if (sl > yBot && sl < yTop) {
+        ctx.save();
+        ctx.strokeStyle = '#2ee67a';
+        ctx.lineWidth = Math.max(3, T * 0.12);
+        ctx.setLineDash([T * 0.5, T * 0.3]);
+        ctx.lineDashOffset = -time * 40;
+        ctx.beginPath(); ctx.moveTo(SX(0), SY(sl)); ctx.lineTo(SX(E.W), SY(sl)); ctx.stroke();
+        ctx.restore();
+        text(ctx, '⬇ 여기까지 오면 안전해요!', SX(12), SY(sl) - T * 0.5, Math.max(13, T * 0.42), '#eafff1', { stroke: '#126b36' });
+      }
+    }
+
+    // 문
+    for (var k = 0; k < E.ZONES.length; k++) drawGate(k);
+    function drawGate(k) {
+      var gy = E.zoneStart(k);
+      if (gy < yBot - 2 || gy > yTop + 2) return;
+      var z = E.ZONES[k];
+      var locked = st.speed < z.req;
+      var y = SY(gy);
+      // 울타리
+      ctx.fillStyle = '#7a4d2a';
+      for (var fx = 0.3; fx < E.W; fx += 1.2) {
+        if (!locked && fx > 9.2 && fx < 14.8) continue;
+        ctx.fillRect(SX(fx) - T * 0.08, y - T * 0.55, T * 0.16, T * 0.6);
+      }
+      ctx.fillStyle = '#9a6a3a';
+      if (locked) {
+        ctx.fillRect(SX(0), y - T * 0.42, E.W * T, T * 0.1);
+        ctx.fillRect(SX(0), y - T * 0.18, E.W * T, T * 0.1);
+        // 빛나는 막
+        var a = 0.35 + Math.sin(time * 3) * 0.12;
+        ctx.fillStyle = 'rgba(255,70,90,' + a + ')';
+        ctx.fillRect(SX(9.2), y - T * 0.6, 5.6 * T, T * 0.66);
+      } else {
+        ctx.fillRect(SX(0), y - T * 0.42, 9.2 * T, T * 0.1);
+        ctx.fillRect(SX(14.8), y - T * 0.42, 9.2 * T, T * 0.1);
+        ctx.fillRect(SX(0), y - T * 0.18, 9.2 * T, T * 0.1);
+        ctx.fillRect(SX(14.8), y - T * 0.18, 9.2 * T, T * 0.1);
+      }
+      // 간판
+      var label = locked ? '🔒 👟 ' + E.fmt(z.req) + ' 필요' : z.icon + ' ' + z.name;
+      var fs = Math.max(13, T * 0.42);
+      ctx.save();
+      ctx.font = '800 ' + fs + 'px ' + TEXT_FONT;
+      var tw2 = ctx.measureText(label).width + fs * 1.4;
+      ctx.restore();
+      var bx = SX(12) - tw2 / 2, by = y - T * 1.55;
+      ctx.fillStyle = '#5a3418';
+      ctx.fillRect(SX(12) - T * 0.08, by + fs * 1.6, T * 0.16, y - by - fs * 1.6);
+      roundRect(ctx, bx, by, tw2, fs * 1.7, fs * 0.4);
+      ctx.fillStyle = locked ? '#7c1f2e' : '#fff3d6';
+      ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#5a3418'; ctx.stroke();
+      text(ctx, label, SX(12), by + fs * 0.88, fs, locked ? '#fff' : '#5a3418');
+    }
+
+    // 꾸미기
+    for (var di = 0; di < decor.length; di++) {
+      var d = decor[di];
+      if (!visible(d.x, d.y, 2)) continue;
+      emoji(ctx, d.ch, SX(d.x), SY(d.y), T * d.s, false, 0.95);
+    }
+    // 바깥 숲 나무
+    for (var oy = Math.floor(yBot); oy < yTop; oy += 1) {
+      if (oy < -3 || oy > E.WORLD_H + 1) continue;
+      if (xL < 0) for (var ox = -0.8; ox > xL - 1; ox -= 1.6) emoji(ctx, '🌲', SX(ox + (oy & 1) * 0.5), SY(oy), T * 1.2);
+      if (xR > E.W) for (var ox2 = E.W + 0.8; ox2 < xR + 1; ox2 += 1.6) emoji(ctx, '🌲', SX(ox2 - (oy & 1) * 0.5), SY(oy), T * 1.2);
+    }
+
+    // ---------- 우리 집 마당 ----------
+    if (yBot < E.BASE_TOP + 2) drawBase();
+    function drawBase() {
+      // 울타리(위쪽, 가운데는 입구)
+      var fy = SY(E.BASE_TOP);
+      ctx.fillStyle = '#8b5a2b';
+      for (var fx2 = 0.3; fx2 < E.W; fx2 += 1.0) {
+        if (fx2 > 9.8 && fx2 < 15.2) continue;
+        ctx.fillRect(SX(fx2) - T * 0.08, fy - T * 0.5, T * 0.16, T * 0.55);
+      }
+      ctx.fillStyle = '#a8743d';
+      ctx.fillRect(SX(0), fy - T * 0.38, 9.8 * T, T * 0.1);
+      ctx.fillRect(SX(15.2), fy - T * 0.38, 8.8 * T, T * 0.1);
+      // 간판
+      var fs = Math.max(13, T * 0.42);
+      text(ctx, '🏠 살금이네 집', SX(12.5), fy + T * 0.55, fs, '#fff', { stroke: '#3d6b2a' });
+
+      // 펫 자리
+      for (var i = 0; i < E.MAX_SLOTS; i++) {
+        var sp = E.slotPos(i);
+        var x = SX(sp.x), y = SY(sp.y);
+        var open = i < st.slotCount;
+        ctx.save();
+        if (!open) ctx.globalAlpha = 0.45;
+        ctx.fillStyle = 'rgba(0,0,0,0.15)';
+        ctx.beginPath(); ctx.ellipse(x, y + T * 0.32, T * 1.05, T * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e8c77a';
+        ctx.beginPath(); ctx.ellipse(x, y + T * 0.25, T * 1.0, T * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#c49a48'; ctx.lineWidth = Math.max(2, T * 0.06); ctx.stroke();
+        ctx.restore();
+        var s = st.slots[i];
+        if (!open) {
+          emoji(ctx, '🔒', x, y + T * 0.1, T * 0.6, false, 0.7);
+        } else if (s.pet) {
+          drawPet(ctx, s.pet, x, y, T, time + i * 0.7);
+        } else if (s.egg) {
+          drawEgg(ctx, x, y - T * 0.05, T * 1.1, s.egg.egg, time);
+          // 시간 고리
+          var frac = 1 - s.egg.left / s.egg.total;
+          ctx.save();
+          ctx.lineWidth = Math.max(3, T * 0.1);
+          ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+          ctx.beginPath(); ctx.arc(x, y - T * 0.05, T * 0.68, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ff9f1c';
+          ctx.beginPath(); ctx.arc(x, y - T * 0.05, T * 0.68, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+          ctx.restore();
+          text(ctx, Math.ceil(s.egg.left) + '초', x, y + T * 0.85, Math.max(11, T * 0.32), '#fff', { stroke: '#7a4b12' });
+        } else {
+          text(ctx, '비었어요', x, y + T * 0.25, Math.max(10, T * 0.26), 'rgba(110,80,30,0.7)', { weight: '700' });
+        }
+      }
+
+      // 달리기 기계
+      var tr = E.TREAD;
+      var tx2 = SX(tr.x), ty2 = SY(tr.y + tr.h), tw3 = tr.w * T, th3 = tr.h * T;
+      ctx.fillStyle = '#39424e';
+      roundRect(ctx, tx2, ty2, tw3, th3, T * 0.3); ctx.fill();
+      ctx.save();
+      roundRect(ctx, tx2 + T * 0.25, ty2 + T * 0.35, tw3 - T * 0.5, th3 - T * 0.7, T * 0.2);
+      ctx.clip();
+      ctx.fillStyle = '#1f252d';
+      ctx.fillRect(tx2, ty2, tw3, th3);
+      ctx.fillStyle = st.onTread ? '#5cf09a' : '#4a5563';
+      var off = (st.onTread ? time * 4 : 0) % 1;
+      for (var sx2 = -1; sx2 < tr.w + 1; sx2 += 1) {
+        ctx.fillRect(tx2 + (sx2 + off) * T, ty2, T * 0.25, th3);
+      }
+      ctx.restore();
+      var fs2 = Math.max(12, T * 0.36);
+      text(ctx, '🏃 달리기 기계 Lv.' + st.treadLv, tx2 + tw3 / 2, ty2 - fs2 * 0.9, fs2, '#fff', { stroke: '#2a3340' });
+      text(ctx, '위에 서 있으면 👟 +' + E.fmt(E.treadGain(st.treadLv)) + '/초', tx2 + tw3 / 2, ty2 + th3 + fs2 * 0.8, fs2 * 0.85, '#fff', { stroke: '#2a3340' });
+
+      // 가게
+      var sh = E.SHOP, shx2 = SX(sh.x), shy2 = SY(sh.y);
+      ctx.fillStyle = '#c0703a';
+      roundRect(ctx, shx2 - T * 1.5, shy2 - T * 0.6, T * 3, T * 1.6, T * 0.2); ctx.fill();
+      ctx.fillStyle = '#ffe7b5';
+      ctx.fillRect(shx2 - T * 1.2, shy2 - T * 0.2, T * 2.4, T * 0.9);
+      for (var aw = 0; aw < 6; aw++) {
+        ctx.fillStyle = aw % 2 ? '#fff' : '#ef476f';
+        ctx.fillRect(shx2 - T * 1.7 + aw * T * 0.567, shy2 - T * 1.2, T * 0.567, T * 0.6);
+      }
+      emoji(ctx, '🪙', shx2 - T * 0.6, shy2 + T * 0.25, T * 0.55);
+      emoji(ctx, '🏃', shx2 + T * 0.1, shy2 + T * 0.25, T * 0.55);
+      emoji(ctx, '🍀', shx2 + T * 0.75, shy2 + T * 0.25, T * 0.55);
+      text(ctx, '🏪 가게', shx2, shy2 - T * 1.65, Math.max(13, T * 0.42), '#fff', { stroke: '#7a2f12' });
+
+      // 선물
+      var gf = E.GIFT, gx = SX(gf.x), gy2 = SY(gf.y);
+      var ready = st.giftT <= 0;
+      var bob = ready ? Math.sin(time * 5) * T * 0.08 : 0;
+      if (ready) {
+        var gl = ctx.createRadialGradient(gx, gy2, 2, gx, gy2, T * 1.2);
+        gl.addColorStop(0, 'rgba(255,240,120,0.7)'); gl.addColorStop(1, 'rgba(255,240,120,0)');
+        ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(gx, gy2, T * 1.2, 0, Math.PI * 2); ctx.fill();
+      }
+      emoji(ctx, '🎁', gx, gy2 + bob, T * 1.1, false, ready ? 1 : 0.45);
+      text(ctx, ready ? '선물!' : root.EggUtil.mmss(st.giftT), gx, gy2 + T * 0.9, Math.max(11, T * 0.32), '#fff', { stroke: '#5a3a12' });
+    }
+
+    // ---------- 둥지와 알 ----------
+    for (var zk = 0; zk < E.ZONES.length; zk++) {
+      var z0 = E.zoneStart(zk);
+      if (z0 > yTop + 2 || E.zoneEnd(zk) < yBot - 2) continue;
+      var nests = st.zones[zk].nests;
+      for (var ni = 0; ni < nests.length; ni++) {
+        var np = E.nestPos(zk, ni);
+        var nx = SX(np.x), ny = SY(np.y);
+        drawNest(ctx, nx, ny, T * 1.2);
+        var n = nests[ni];
+        if (n.egg) {
+          drawEgg(ctx, nx, ny - T * 0.12, T * 1.05, n.egg, time);
+        } else if (n.respawn > 0) {
+          text(ctx, '…', nx, ny - T * 0.2, T * 0.5, 'rgba(255,255,255,0.7)');
+        }
+      }
+    }
+
+    // ---------- 엄마 동물과 살금이(먼 것부터) ----------
+    var actors = [];
+    for (var gk2 = 0; gk2 < E.ZONES.length; gk2++) {
+      var g = st.zones[gk2].guard;
+      if (visible(g.x, g.y, 3)) actors.push({ kind: 'g', k: gk2, y: g.y });
+    }
+    actors.push({ kind: 'p', y: st.player.y });
+    actors.sort(function (a, b) { return b.y - a.y; });
+    actors.forEach(function (a) { if (a.kind === 'g') drawGuard(a.k); else drawPlayer(); });
+
+    // 가까운 알 이름표(살금이 위에 보이게 나중에)
+    if (!st.player.carry) {
+      var pk = E.zoneAt(st.player.y);
+      if (pk >= 0) {
+        st.zones[pk].nests.forEach(function (n, i) {
+          if (!n.egg) return;
+          var np2 = E.nestPos(pk, i);
+          if (Math.hypot(st.player.x - np2.x, st.player.y - np2.y) > 4.5) return;
+          var lab = E.RARITIES[n.egg.rarity].name + ' · ' + E.SIZES[n.egg.size].name;
+          text(ctx, lab, SX(np2.x), SY(np2.y) - T * 1.05, Math.max(11, T * 0.33), '#fff', { stroke: rarityStroke(n.egg.rarity) });
+        });
+      }
+    }
+
+    function drawGuard(k) {
+      var g = st.zones[k].guard;
+      var z = E.ZONES[k];
+      var size = T * (k === 5 || k === E.ZONES.length - 1 ? 2.5 : k >= 3 ? 2.2 : 1.9);
+      var x = SX(g.x), y = SY(g.y);
+      var wob = 0, yy = 0;
+      if (g.state === 'chase' || g.state === 'return') { yy = -Math.abs(Math.sin(time * 14)) * T * 0.15; }
+      if (g.state === 'stir') wob = Math.sin(time * 25) * 0.08;
+      if (g.state === 'sleep') yy = Math.sin(time * 2) * T * 0.04;
+      shadow(ctx, x, y + size * 0.32, size * 0.42);
+      ctx.save();
+      ctx.translate(x, y + yy);
+      ctx.rotate(wob);
+      emoji(ctx, z.guard.emoji, 0, 0, size, g.face > 0);
+      ctx.restore();
+      var top = y - size * 0.62;
+      if (g.state === 'sleep') {
+        for (var zi = 0; zi < 3; zi++) {
+          var ph = (time * 0.7 + zi / 3) % 1;
+          text(ctx, 'Z', x + size * 0.3 + ph * T * 0.6, top - ph * T * 0.9, T * (0.3 + ph * 0.25), 'rgba(255,255,255,' + (1 - ph) + ')', { stroke: 'rgba(40,60,120,' + (1 - ph) * 0.8 + ')' });
+        }
+      } else if (g.state === 'stir') {
+        emoji(ctx, '💭', x + size * 0.35, top - T * 0.2, T * 0.7);
+        text(ctx, '음냐…', x, top - T * 0.15, Math.max(11, T * 0.32), '#fff', { stroke: '#444' });
+      } else if (g.state === 'look') {
+        emoji(ctx, '👀', x, top - T * 0.3, T * 0.75);
+      } else if (g.state === 'alert') {
+        var bl = 1 + Math.sin(time * 20) * 0.15;
+        text(ctx, '❗', x, top - T * 0.4, T * 0.9 * bl, '#ff3b3b');
+      } else if (g.state === 'chase') {
+        emoji(ctx, '💢', x + size * 0.3, top - T * 0.15, T * 0.6);
+      }
+      // 이름(가까이 있을 때)
+      if (Math.abs(st.player.y - g.y) < 9 && g.state !== 'chase') {
+        text(ctx, z.guard.name, x, y + size * 0.62, Math.max(11, T * 0.3), '#fff', { stroke: 'rgba(0,0,0,0.6)' });
+      }
+    }
+
+    function drawPlayer() {
+      var p = st.player;
+      var x = SX(p.x), y = SY(p.y);
+      var run = p.moving || st.onTread;
+      var bob = run ? -Math.abs(Math.sin(time * (st.onTread ? 22 : 14))) * T * 0.14 : 0;
+      shadow(ctx, x, y + T * 0.45, T * 0.42);
+      // 들고 있을 때 아래로 가라는 화살표
+      if (p.carry) {
+        var ay = y + T * 1.0 + Math.abs(Math.sin(time * 6)) * T * 0.25;
+        text(ctx, '⬇', x, ay, T * 0.6, '#fff', { stroke: '#1d6b3a' });
+      }
+      emoji(ctx, '🦝', x, y + bob, T * 1.3, p.facing > 0);
+      if (p.carry) {
+        drawEgg(ctx, x, y + bob - T * 1.05, T * 0.95, p.carry.egg, time);
+      }
+      if (p.stun > 0) {
+        for (var i = 0; i < 3; i++) {
+          var a = time * 8 + i * 2.1;
+          emoji(ctx, '⭐', x + Math.cos(a) * T * 0.5, y - T * 0.75 + Math.sin(a) * T * 0.15, T * 0.35);
+        }
+      }
+      // 이름표
+      if (v.name) text(ctx, v.name, x, y + T * 0.88, Math.max(11, T * 0.3), '#fff', { stroke: 'rgba(0,0,0,0.55)' });
+    }
+
+    // 쫓아오는 엄마 동물이 화면 위로 벗어나 있으면 위쪽 가장자리에 알려 줘요
+    if (chaseK >= 0) {
+      var cg = st.zones[chaseK].guard;
+      var gyS = SY(cg.y);
+      if (gyS < T * 0.6) {
+        var ix = Math.max(T, Math.min(w - T, SX(cg.x)));
+        var iy = Math.max(T * 2.2, 196);
+        var gap = Math.max(0, Math.round(cg.y - st.player.y));
+        ctx.fillStyle = 'rgba(215,38,61,0.9)';
+        roundRect(ctx, ix - T * 0.9, iy - T * 0.75, T * 1.8, T * 1.5, T * 0.35); ctx.fill();
+        emoji(ctx, E.ZONES[chaseK].guard.emoji, ix, iy - T * 0.15, T * 0.85, cg.face > 0);
+        text(ctx, '⬆ ' + gap + '칸', ix, iy + T * 0.5, Math.max(11, T * 0.3), '#fff', { stroke: '#7a0f1f' });
+      }
+    }
+
+    // ---------- 먼지 · 떠오르는 글자 ----------
+    (v.puffs || []).forEach(function (pf) {
+      if (!visible(pf.x, pf.y, 1)) return;
+      var a = 1 - pf.t / pf.life;
+      ctx.fillStyle = 'rgba(255,255,255,' + (a * 0.5) + ')';
+      ctx.beginPath(); ctx.arc(SX(pf.x), SY(pf.y), T * (0.12 + (1 - a) * 0.2), 0, Math.PI * 2); ctx.fill();
+    });
+    (v.fx || []).forEach(function (f) {
+      var a = 1 - f.t / f.life;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, a * 1.5);
+      text(ctx, f.text, SX(f.x), SY(f.y + f.t * (f.vy || 1.2)), Math.max(12, T * (f.size || 0.4)), f.color || '#fff', { stroke: f.stroke || 'rgba(0,0,0,0.6)' });
+      ctx.restore();
+    });
+  }
+
+  function rarityStroke(r) {
+    return ['#6b5b45', '#1d5f9a', '#5b2fa0', '#9a6a00', '#a02a7a'][r] || '#333';
+  }
+
+  function drawPet(ctx, pet, x, y, T, time) {
+    var sp = E.species(pet.zone, pet.rarity);
+    var sc = [1, 1.18, 1.36][pet.size];
+    var px = T * 1.05 * sc;
+    var bob = Math.sin(time * 3) * T * 0.05;
+    if (pet.mut === 1 || pet.mut === 2) {
+      var gr = ctx.createRadialGradient(x, y, 2, x, y, px * 0.8);
+      if (pet.mut === 1) { gr.addColorStop(0, 'rgba(255,215,64,0.85)'); gr.addColorStop(1, 'rgba(255,215,64,0)'); }
+      else {
+        var hue = (time * 80) % 360;
+        gr.addColorStop(0, 'hsla(' + hue + ',95%,65%,0.9)'); gr.addColorStop(1, 'hsla(' + ((hue + 120) % 360) + ',95%,65%,0)');
+      }
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(x, y, px * 0.8, 0, Math.PI * 2); ctx.fill();
+    }
+    emoji(ctx, sp.emoji, x, y - T * 0.12 + bob, px);
+    if (pet.mut === 1) emoji(ctx, '✨', x + px * 0.4, y - px * 0.45, T * 0.4);
+    if (pet.mut === 2) emoji(ctx, '🌈', x + px * 0.42, y - px * 0.45, T * 0.42);
+    text(ctx, '+' + E.fmt(pet.rate) + '/초', x, y + T * 0.72, Math.max(10, T * 0.3), '#fff6c9', { stroke: '#5a3d0a' });
+  }
+
+  root.EggDraw = {
+    render: render, clearCache: clearCache, screenToWorld: screenToWorld,
+    drawEggOn: function (ctx, x, y, px, egg, time) { dprNow = 1; drawEgg(ctx, x, y, px, egg, time || 0); },
+    THEMES: THEMES
+  };
+}(typeof globalThis !== 'undefined' ? globalThis : this));
+
+</script>
+  <script>
+/* 알 훔치기 대작전 — 화면 · 조작 · 창 · 저장 */
+(function () {
+  'use strict';
+  var E = window.EggEngine, U = window.EggUtil, D = window.EggDraw, L = window.EggLock;
+  var SAVE_KEY = 'egg-heist.v1';
+  var MAX_PROFILES = 4;
+
+  function $(sel) { return document.querySelector(sel); }
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+
+  // ---------- 저장소 ----------
+  function loadStore() {
+    try {
+      var s = JSON.parse(U.storeGet(SAVE_KEY));
+      if (s && Array.isArray(s.profiles)) return s;
+    } catch (e) {}
+    return { profiles: [], lastId: null, muted: false };
+  }
+  var store = loadStore();
+  U.setMuted(!!store.muted);
+  function writeStore() { U.storeSet(SAVE_KEY, JSON.stringify(store)); }
+
+  // ---------- 상태 ----------
+  var st = null;
+  var profile = null;
+  var mode = 'title';
+  var modalOpen = false;
+  var canvas = $('#world');
+  var ctx = canvas.getContext('2d');
+  var view = { w: 0, h: 0, T: 40, camX: 12, camY: 9, time: 0, fx: [], puffs: [], shake: 0, dpr: 1, name: '' };
+  var demo = E.newState({ seed: 20261125 });
+
+  // ---------- 화면 크기 ----------
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    view.w = w; view.h = h; view.dpr = dpr;
+    view.T = Math.max(24, Math.min(50, Math.min(w / 16, h / 12.5)));
+    D.clearCache();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function camTarget(s) {
+    var p = s.player;
+    var halfW = view.w / 2 / view.T, halfH = view.h / 2 / view.T;
+    // 들고 있으면 갈 길(아래)을, 아니면 앞(위)을 더 보여 줘요
+    // 쫓길 때는 뒤따라오는 엄마 동물이 보이게 가운데쯤
+    var chased = false;
+    if (p.carry) { var cg = s.zones[p.carry.zone].guard; chased = cg.state === 'chase' || cg.state === 'alert'; }
+    var ahead = chased ? 0.2 : p.carry ? -0.3 : p.y < E.BASE_TOP ? 0 : 0.38;   // 집 마당에서는 가운데
+    var tx = p.x, ty = p.y + halfH * ahead;
+    // 구역 안에서는 엄마 동물이 화면에 보이게(살금이도 안 잘리게)
+    var zk = E.zoneAt(p.y);
+    if (!p.carry && zk >= 0) {
+      var lower = s.zones[zk].guard.y - halfH + 2.8;
+      var upper = p.y + halfH - 1.4;
+      ty = Math.min(upper, Math.max(ty, lower));
+    }
+    if (halfW * 2 >= E.W) tx = E.W / 2; else tx = U.clamp(tx, halfW, E.W - halfW);
+    ty = U.clamp(ty, halfH - 1.5, E.WORLD_H - halfH + 1);
+    return { x: tx, y: ty };
+  }
+  function snapCamera(s) { var t = camTarget(s); view.camX = t.x; view.camY = t.y; }
+  function updateCamera(s, dt) {
+    var t = camTarget(s), k = Math.min(1, dt * 6);
+    view.camX += (t.x - view.camX) * k;
+    view.camY += (t.y - view.camY) * k;
+  }
+
+  // ---------- 떠오르는 글자 · 알림 ----------
+  function fx(x, y, textStr, color, opts) {
+    opts = opts || {};
+    view.fx.push({ x: x, y: y, text: textStr, color: color, t: 0, life: opts.life || 1.2, vy: opts.vy || 1.2, size: opts.size, stroke: opts.stroke });
+    if (view.fx.length > 40) view.fx.shift();
+  }
+  var toastBox = $('#toasts');
+  function toast(html, cls) {
+    var t = el('div', 'toast' + (cls ? ' ' + cls : ''), html);
+    toastBox.appendChild(t);
+    while (toastBox.children.length > 3) toastBox.removeChild(toastBox.firstChild);
+    setTimeout(function () { t.classList.add('out'); }, 2600);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3100);
+  }
+  var bannerEl = $('#banner');
+  var bannerTimer = 0;
+  function banner(html) {
+    bannerEl.innerHTML = html;
+    bannerEl.hidden = false;
+    bannerEl.classList.remove('show');
+    void bannerEl.offsetWidth;
+    bannerEl.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(function () { bannerEl.hidden = true; }, 2300);
+  }
+
+  // ---------- 조작: 키보드 ----------
+  var keys = { left: false, right: false, up: false, down: false };
+  var KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
+  window.addEventListener('keydown', function (e) {
+    U.unlock();
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    var dir = KEYMAP[e.code];
+    if (mode === 'play' && dir) { keys[dir] = true; e.preventDefault(); return; }
+    if (e.repeat) return;
+    if (modalOpen && padKey && padKey(e)) { e.preventDefault(); return; }
+    if (modalOpen) {
+      if (e.code === 'Escape' || e.code === 'KeyP') { closeModal(); e.preventDefault(); }
+      return;
+    }
+    if (mode !== 'play') return;
+    if (e.code === 'Space' || e.code === 'KeyE' || e.code === 'Enter') { doAction(); e.preventDefault(); }
+    else if (e.code === 'Escape' || e.code === 'KeyP') { openPause(); e.preventDefault(); }
+    else if (e.code === 'KeyM') toggleSound();
+    else if (e.code === 'KeyH') goHome();
+    else if (e.code === 'KeyB') openDex();
+  });
+  window.addEventListener('keyup', function (e) {
+    var dir = KEYMAP[e.code];
+    if (dir) keys[dir] = false;
+  });
+  window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; });
+
+  // ---------- 조작: 화면 누르고 밀기(조이스틱) ----------
+  var stickEl = $('#stick'), knobEl = $('#stick .knob');
+  var joy = { id: null, sx: 0, sy: 0, mx: 0, my: 0, t0: 0, moved: false };
+  var JOY_R = 56;
+  canvas.addEventListener('pointerdown', function (e) {
+    U.unlock();
+    if (mode !== 'play' || modalOpen) return;
+    if (joy.id !== null) return;
+    joy.id = e.pointerId; joy.sx = e.clientX; joy.sy = e.clientY;
+    joy.mx = joy.my = 0; joy.t0 = performance.now(); joy.moved = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    stickEl.style.left = joy.sx + 'px';
+    stickEl.style.top = joy.sy + 'px';
+    knobEl.style.transform = 'translate(-50%,-50%)';
+    stickEl.hidden = false;
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== joy.id) return;
+    var dx = e.clientX - joy.sx, dy = e.clientY - joy.sy;
+    var d = Math.hypot(dx, dy);
+    if (d > 12) joy.moved = true;
+    var k = d > JOY_R ? JOY_R / d : 1;
+    var kx = dx * k, ky = dy * k;
+    knobEl.style.transform = 'translate(calc(-50% + ' + kx + 'px), calc(-50% + ' + ky + 'px))';
+    var m = Math.min(1, d / JOY_R);
+    if (m < 0.18) { joy.mx = joy.my = 0; }
+    else {
+      var s = (m - 0.18) / 0.82 / (d || 1);
+      joy.mx = dx * s; joy.my = -dy * s;
+      var l = Math.hypot(joy.mx, joy.my);
+      if (l > 0 && l < 1) { joy.mx /= l; joy.my /= l; joy.mx *= Math.max(l, 0.55); joy.my *= Math.max(l, 0.55); }
+    }
+  });
+  function joyEnd(e) {
+    if (e.pointerId !== joy.id) return;
+    var quick = !joy.moved && performance.now() - joy.t0 < 400;
+    joy.id = null; joy.mx = joy.my = 0;
+    stickEl.hidden = true;
+    if (quick) onTap(e.clientX, e.clientY);
+  }
+  canvas.addEventListener('pointerup', joyEnd);
+  canvas.addEventListener('pointercancel', joyEnd);
+
+  function inputVec() {
+    var mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    var my = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+    if (mx || my) { var l = Math.hypot(mx, my); return { mx: mx / l, my: my / l }; }
+    return { mx: joy.mx, my: joy.my };
+  }
+
+  // 화면을 톡 눌렀을 때: 펫 · 가게 · 선물 · 알 살펴보기
+  function onTap(px, py) {
+    if (!st) return;
+    var w = D.screenToWorld(view, px, py);
+    var i;
+    for (i = 0; i < E.MAX_SLOTS; i++) {
+      var sp = E.slotPos(i);
+      if (Math.hypot(w.x - sp.x, w.y - sp.y) < 1.15) {
+        if (i >= st.slotCount) { toast('🔒 잠긴 자리예요. 🏪 가게에서 펫 자리를 늘릴 수 있어요.'); return; }
+        var s = st.slots[i];
+        if (s.pet) { openPet(i); return; }
+        if (s.egg) { toast('🥚 ' + Math.ceil(s.egg.left) + '초 뒤에 깨어나요!'); return; }
+        toast('빈 펫 자리예요. 알을 가져오면 여기에 놓여요.');
+        return;
+      }
+    }
+    if (Math.hypot(w.x - E.SHOP.x, w.y - E.SHOP.y) < E.SHOP.r + 0.4) { openShop(); return; }
+    if (Math.hypot(w.x - E.GIFT.x, w.y - E.GIFT.y) < 1.3) {
+      if (st.giftT > 0) toast('🎁 ' + U.mmss(st.giftT) + ' 뒤에 다시 열 수 있어요.');
+      else if (Math.hypot(st.player.x - E.GIFT.x, st.player.y - E.GIFT.y) < 2) doAction();
+      else toast('🎁 선물 상자 가까이 가서 열어요!');
+      return;
+    }
+    if (E.inTread(w)) { toast('🏃 달리기 기계 위에 서 있으면 속도 👟가 올라요!'); return; }
+    for (var k = 0; k < E.ZONES.length; k++) {
+      var nests = st.zones[k].nests;
+      for (i = 0; i < nests.length; i++) {
+        var np = E.nestPos(k, i);
+        if (nests[i].egg && Math.hypot(w.x - np.x, w.y - np.y) < 1) {
+          var eg = nests[i].egg;
+          toast(eggLabel(eg) + ' — 1초에 💰' + E.fmt(E.petRate({ zone: k, rarity: eg.rarity, size: eg.size, mut: 0 })) + '쯤 버는 펫이 나와요');
+          return;
+        }
+      }
+      var g = st.zones[k].guard;
+      if (Math.hypot(w.x - g.x, w.y - g.y) < 1.3) {
+        toast(E.ZONES[k].guard.emoji + ' ' + U.josa(E.ZONES[k].guard.name, '이에요', '예요') + '. 잘 때 몰래 알을 가져와요!');
+        return;
+      }
+    }
+  }
+
+  function eggLabel(egg) {
+    return '<b class="r' + egg.rarity + '">' + E.RARITIES[egg.rarity].name + '</b> ' + E.SIZES[egg.size].name;
+  }
+
+  // ---------- 행동 버튼 ----------
+  var actBtn = $('#actBtn'), actIcon = $('#actBtn .ic'), actLabel = $('#actBtn .lb');
+  var dropArmed = 0;     // 「한 번 더 누르면 돌려놓아요」
+  var actLockUntil = 0;  // 알을 줍자마자 두 번 눌러 놓치지 않게
+  actBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); U.unlock(); doAction(); });
+  actBtn.addEventListener('click', function (e) { e.preventDefault(); });
+
+  function doAction() {
+    if (!st || mode !== 'play' || modalOpen) return;
+    var h = E.actionHint(st);
+    if (!h) return;
+    if (h.kind === 'drop') {
+      if (performance.now() < actLockUntil) return;
+      if (!dropArmed) { dropArmed = 2.5; U.sfx.click(); return; }
+      dropArmed = 0;
+    }
+    if (h.kind === 'giftWait') { toast('🎁 ' + U.mmss(st.giftT) + ' 뒤에 다시 열 수 있어요.'); return; }
+    var ev = E.act(st);
+    handleEvents(ev);
+  }
+
+  function hintButton(h) {
+    if (!h) return null;
+    switch (h.kind) {
+      case 'pick': return { ic: '🥚', lb: '알 줍기', cls: 'pick' };
+      case 'drop': return dropArmed ? { ic: '↩️', lb: '한 번 더!', cls: 'drop armed' } : { ic: '↩️', lb: '알 돌려놓기', cls: 'drop' };
+      case 'gift': return { ic: '🎁', lb: '선물 열기', cls: 'gift' };
+      case 'giftWait': return { ic: '🎁', lb: U.mmss(h.left), cls: 'wait' };
+      case 'shop': return { ic: '🏪', lb: '가게', cls: 'shop' };
+      case 'pet': return { ic: '🔍', lb: '펫 보기', cls: 'pet' };
+      default: return null;
+    }
+  }
+
+  // ---------- 사건 → 소리 · 글자 ----------
+  function guardName(k) { return E.ZONES[k].guard.name; }
+  function handleEvents(ev) {
+    ev.forEach(function (e) {
+      var p = st.player, k, g;
+      switch (e.type) {
+        case 'pick':
+          U.sfx.pick();
+          actLockUntil = performance.now() + 700;
+          fx(p.x, p.y + 1.6, '🥚 슝!', '#fff');
+          toast('🥚 ' + eggLabel(e.egg) + '을 주웠어요! ⬇ 집으로 달려요!');
+          break;
+        case 'alert':
+          U.sfx.alert();
+          g = st.zones[e.zone].guard;
+          fx(g.x, g.y + 1.6, '❗', '#ff4040', { size: 0.8 });
+          break;
+        case 'chase':
+          U.sfx.chase();
+          if (e.spotted) toast('👀 ' + U.josa(guardName(e.zone), '이', '가') + ' 보고 있었어요! 얼른 도망쳐요!', 'warn');
+          break;
+        case 'escape':
+          U.sfx.escape();
+          fx(p.x, p.y + 1.4, '휴~ 따돌렸어요!', '#b9ffcf', { life: 1.6, size: 0.5 });
+          break;
+        case 'caught':
+          U.sfx.caught();
+          view.shake = 0.4;
+          fx(p.x, p.y + 1.4, '앗! 잡혔어요', '#ffd0d0', { life: 1.6, size: 0.5 });
+          toast('😵 ' + U.josa(guardName(e.zone), '이', '가') + ' 알을 둥지로 가져갔어요. ' +
+            (e.egg && e.egg.size === 2 ? '왕 알은 무거워요 — 👟 더 빨라지거나 입구 가까운 둥지에서 해 봐요!' : '잘 때 다시 해 봐요!'), 'warn');
+          break;
+        case 'drop':
+          U.sfx.click();
+          toast('↩️ 알을 둥지에 돌려놓았어요.');
+          break;
+        case 'deliver':
+          U.sfx.deliver();
+          var spos = E.slotPos(e.slot);
+          fx(spos.x, spos.y + 1, '🪺 도착!', '#fff');
+          toast('🪺 알을 펫 자리에 놓았어요! ' + Math.ceil(st.slots[e.slot].egg.left) + '초 뒤에 깨어나요.');
+          break;
+        case 'hatch': {
+          var sp = E.species(e.pet.zone, e.pet.rarity);
+          var mut = e.pet.mut === 2 ? '🌈 무지개 ' : e.pet.mut === 1 ? '✨ 황금 ' : '';
+          U.sfx.hatch(e.isNew || e.pet.mut > 0);
+          var hp = E.slotPos(e.slot);
+          fx(hp.x, hp.y + 1.2, '🎉', '#fff', { size: 0.7 });
+          toast((e.isNew ? '🆕 새 친구! ' : '🎉 ') + mut + sp.emoji + ' <b class="r' + e.pet.rarity + '">' + sp.name + '</b>' + U.josa(sp.name, '이', '가').slice(sp.name.length) + ' 태어났어요! (💰+' + E.fmt(e.pet.rate) + '/초)', e.isNew ? 'new' : '');
+          break;
+        }
+        case 'full':
+          U.sfx.nope();
+          toast('🪺 펫 자리가 꽉 찼어요! 펫을 눌러서 팔거나, 🏪 가게에서 자리를 늘려요.', 'warn');
+          break;
+        case 'gate':
+          U.sfx.nope();
+          toast('🔒 ' + E.ZONES[e.zone].icon + ' ' + E.ZONES[e.zone].name + '에 가려면 속도 👟' + E.fmt(e.need) + '이 필요해요. 🏃 달리기 기계에서 올려요!', 'warn');
+          break;
+        case 'newZone':
+          k = e.zone;
+          U.sfx.zone();
+          banner('<div class="big">' + E.ZONES[k].icon + '</div><div>' + E.ZONES[k].name + '에 처음 왔어요!</div><small>' + E.ZONES[k].guard.emoji + ' ' + U.josa(E.ZONES[k].guard.name, '이', '가') + ' 둥지를 지키고 있어요</small>');
+          break;
+        case 'gift':
+          U.sfx.gift();
+          fx(E.GIFT.x, E.GIFT.y + 1.2, '💰 +' + E.fmt(e.amount), '#ffe58a', { life: 1.6, size: 0.55 });
+          toast('🎁 선물이에요! 💰 +' + E.fmt(e.amount));
+          save();
+          break;
+        case 'openShop': openShop(); break;
+        case 'openPet': openPet(e.slot); break;
+        default: break;
+      }
+    });
+  }
+
+  // ---------- 창(모달) ----------
+  var modal = $('#modal'), panel = $('#modal .panel');
+  var onModalClose = null;
+  function openModal(html, opts) {
+    if (lockUi === 'lock') return;   // 잠금 화면 위에는 다른 창을 열지 않아요(어른 메뉴는 lockUi를 먼저 바꿔요)
+    opts = opts || {};
+    padKey = null;
+    panel.innerHTML = html;
+    panel.className = 'panel' + (opts.cls ? ' ' + opts.cls : '');
+    modal.hidden = false;
+    modalOpen = true;
+    onModalClose = opts.onClose || null;
+    joy.id = null; joy.mx = joy.my = 0; stickEl.hidden = true;
+    keys.left = keys.right = keys.up = keys.down = false;
+    panel.scrollTop = 0;
+  }
+  function closeModal() {
+    if (!modalOpen || lockUi === 'lock') return;   // 잠금 화면은 어른 메뉴로만 닫혀요
+    padKey = null;
+    modal.hidden = true;
+    modalOpen = false;
+    var f = onModalClose; onModalClose = null;
+    if (f) f();
+  }
+  modal.addEventListener('click', function (e) {
+    if (e.target === modal && !panel.classList.contains('sticky')) closeModal();
+    var c = e.target.closest('[data-close]');
+    if (c) { U.sfx.click(); closeModal(); }
+  });
+
+  // ---------- 가게 ----------
+  function shopHtml() {
+    var items = E.shopInfo(st);
+    var rows = items.map(function (it) {
+      var desc;
+      if (it.id === 'tread') desc = '위에 서 있으면 1초에 👟 +' + E.fmt(it.now) + (it.next != null ? ' → <b>+' + E.fmt(it.next) + '</b>' : '');
+      else if (it.id === 'slot') desc = '펫을 ' + it.now + '마리 키워요' + (it.next != null ? ' → <b>' + it.next + '마리</b>' : '');
+      else if (it.id === 'luck') desc = '좋은 알, 황금 · 무지개 펫이 더 잘 나와요 (' + it.now + '/' + it.max + ')';
+      else desc = '알이 더 빨리 깨어나요 (' + it.now + '/' + it.max + ')';
+      var btn;
+      if (it.cost == null) btn = '<button class="buy" disabled>최고예요!</button>';
+      else {
+        var can = st.coins >= it.cost;
+        btn = '<button class="buy' + (can ? '' : ' short') + '" data-buy="' + it.id + '">💰 ' + E.fmt(it.cost) + (can ? '' : '<small>' + E.fmt(it.cost - st.coins) + ' 더</small>') + '</button>';
+      }
+      var lv = it.id === 'tread' ? 'Lv.' + it.lv : '';
+      return '<div class="shop-item"><div class="ic">' + it.icon + '</div><div class="info"><b>' + it.name + '</b> <span class="lv">' + lv + '</span><small>' + desc + '</small></div>' + btn + '</div>';
+    }).join('');
+    return '<h2>🏪 살금이네 가게</h2><p class="wallet">💰 <b>' + E.fmt(st.coins) + '</b></p><div class="shop-list">' + rows + '</div>' +
+      '<div class="row"><button class="secondary" data-close>닫고 놀기</button></div>';
+  }
+  function openShop() {
+    U.sfx.click();
+    openModal(shopHtml(), { cls: 'shop' });
+  }
+  panel.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-buy]');
+    if (b && st) {
+      var id = b.getAttribute('data-buy');
+      var r = E.buy(st, id);
+      if (r.ok) {
+        U.sfx.buy();
+        var name = { tread: '🏃 달리기 기계를 올렸어요!', slot: '🪺 펫 자리가 하나 늘었어요!', luck: '🍀 행운이 올랐어요!', hatch: '⏱️ 알이 더 빨리 깨어나요!' }[id];
+        toast(name);
+        save();
+      } else {
+        U.sfx.nope();
+      }
+      panel.innerHTML = shopHtml();
+    }
+  });
+
+  // ---------- 펫 보기 · 팔기 ----------
+  var sellArmedTimer = 0;
+  function openPet(i) {
+    var pet = st.slots[i] && st.slots[i].pet;
+    if (!pet) return;
+    U.sfx.click();
+    var sp = E.species(pet.zone, pet.rarity);
+    var mut = pet.mut === 2 ? '<span class="badge rainbow">🌈 무지개 ×10</span>' : pet.mut === 1 ? '<span class="badge gold">✨ 황금 ×3</span>' : '';
+    var price = E.sellPrice(pet);
+    openModal(
+      '<div class="pet-big' + (pet.mut ? ' m' + pet.mut : '') + '">' + sp.emoji + '</div>' +
+      '<h2>' + U.esc(sp.name) + '</h2>' +
+      '<div class="badges"><span class="badge r' + pet.rarity + '">' + E.RARITIES[pet.rarity].name + '</span><span class="badge">' + E.SIZES[pet.size].name + '에서</span>' + mut + '</div>' +
+      '<p class="big-line">💰 1초에 <b>+' + E.fmt(pet.rate) + '</b> 벌어요</p>' +
+      '<p class="muted">' + E.ZONES[pet.zone].icon + ' ' + E.ZONES[pet.zone].name + '에서 데려왔어요</p>' +
+      '<div class="row"><button id="sellBtn" class="danger">💰 ' + E.fmt(price) + '에 팔기</button><button data-close>닫기</button></div>',
+      { cls: 'pet' });
+    var btn = $('#sellBtn');
+    var armed = false;
+    btn.addEventListener('click', function () {
+      if (!armed) {
+        armed = true;
+        btn.classList.add('armed');
+        btn.textContent = '한 번 더 누르면 팔아요';
+        clearTimeout(sellArmedTimer);
+        sellArmedTimer = setTimeout(function () {
+          armed = false;
+          btn.classList.remove('armed');
+          btn.textContent = '💰 ' + E.fmt(price) + '에 팔기';
+        }, 3000);
+        return;
+      }
+      clearTimeout(sellArmedTimer);
+      var got = E.sellPet(st, i);
+      if (got > 0) {
+        U.sfx.sell();
+        toast('👋 ' + sp.emoji + ' ' + U.josa(sp.name, '을', '를') + ' 팔았어요. 💰 +' + E.fmt(got));
+        var sp2 = E.slotPos(i);
+        fx(sp2.x, sp2.y + 1, '💰 +' + E.fmt(got), '#ffe58a', { life: 1.5, size: 0.5 });
+        save();
+      }
+      closeModal();
+    });
+  }
+
+  // ---------- 도감 ----------
+  function openDex() {
+    if (!st) return;
+    U.sfx.click();
+    var total = E.ZONES.length * E.RARITIES.length, found = 0;
+    var body = E.ZONES.map(function (z, k) {
+      var locked = st.speed < z.req;
+      var cells = E.RARITIES.map(function (r, ri) {
+        var d = st.dex[E.speciesId(k, ri)];
+        if (d) found++;
+        var sp = E.species(k, ri);
+        var marks = (d && d.m >= 1 ? '✨' : '') + (d && d.m >= 2 ? '🌈' : '');
+        return '<div class="dex-cell r' + ri + (d ? '' : ' unknown') + '"><div class="e">' + (d ? sp.emoji : '❓') + '</div>' +
+          '<div class="n">' + (d ? U.esc(sp.name) : '???') + '</div><div class="r">' + r.name + (marks ? ' ' + marks : '') + '</div></div>';
+      }).join('');
+      return '<div class="dex-zone"><h3>' + z.icon + ' ' + z.name + (locked ? ' <span class="lock">🔒 👟' + E.fmt(z.req) + '</span>' : '') +
+        ' <span class="guard">' + z.guard.emoji + '</span></h3><div class="dex-row">' + cells + '</div></div>';
+    }).join('');
+    openModal('<h2>📖 펫 도감 <small>' + found + ' / ' + total + '</small></h2>' +
+      '<p class="muted">알을 깨워서 만난 친구가 여기에 모여요. ✨ 황금 · 🌈 무지개도 모아 봐요!</p>' + body +
+      '<p class="muted stats">훔친 알 ' + st.stats.stolen + '개 · 잡힌 횟수 ' + st.stats.caught + '번 · 태어난 펫 ' + st.stats.hatched + '마리</p>' +
+      '<div class="row"><button data-close>닫기</button></div>', { cls: 'dex' });
+  }
+
+  // ---------- 놀이 방법 ----------
+  var HELP_HTML =
+    '<h2>🥚 이렇게 놀아요</h2><ol class="help">' +
+    '<li><span>🦝</span><div><b>살금이를 움직여요</b><br>화면을 누른 채로 밀면 걸어가요. 키보드는 화살표나 W A S D예요.</div></li>' +
+    '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 오른쪽 아래 <b>🥚 알 줍기</b>(스페이스)를 눌러요.</div></li>' +
+    '<li><span>💤</span><div><b>엄마 동물이 잘 때 주워요</b><br>자고 있으면 깨기 전에 도망칠 시간이 있어요. <b>👀 눈을 뜨고 있을 때</b> 주우면 바로 쫓아와요!</div></li>' +
+    '<li><span>⬇</span><div><b>초록 안전선까지 도망쳐요</b><br>거기까지 오면 엄마 동물이 포기해요. 큰 알 · 왕 알은 무거워서 느려져요.</div></li>' +
+    '<li><span>🪺</span><div><b>집 마당에 들어오면 알이 펫 자리에 놓여요</b><br>조금 기다리면 펫이 태어나서 1초마다 💰 동전을 벌어요.</div></li>' +
+    '<li><span>🏃</span><div><b>달리기 기계 위에 서 있으면 속도 👟가 올라요</b><br>속도가 문에 적힌 숫자보다 크면 다음 구역이 열려요.</div></li>' +
+    '<li><span>🏪</span><div><b>가게에서 더 좋게 만들어요</b><br>달리기 기계 · 펫 자리 · 행운 · 빨리 부화. 🎁 선물 상자도 4분마다 열어요.</div></li>' +
+    '</ol><p class="muted">⏸ 멈춤(P) · 🔊 소리(M) · 🏠 집으로(H) · 📖 도감(B)</p>';
+  function openHelp(first) {
+    U.sfx.click();
+    openModal(HELP_HTML + '<div class="row"><button data-close>' + (first ? '시작해요! ▶' : '알았어요') + '</button></div>', { cls: 'help-panel' });
+  }
+
+  // ---------- 멈춤 ----------
+  function openPause() {
+    if (mode !== 'play' || modalOpen) return;
+    save();
+    openModal('<h2>⏸ 잠깐 멈췄어요</h2><p class="muted">' + U.esc(profile ? profile.name : '') + '의 놀이는 저절로 저장돼요.</p>' + leftNoteHtml() +
+      '<div class="col"><button data-close>▶ 계속하기</button>' +
+      '<button class="secondary" id="helpBtn2">📖 놀이 방법</button>' +
+      '<button class="secondary" id="exportBtn">📤 기록 옮기기</button>' +
+      '<button class="secondary" id="adultBtn">🔒 어른 메뉴 (놀이 시간)</button>' +
+      '<button class="secondary" id="toTitleBtn">👤 다른 사람으로 하기</button></div>', { cls: 'pause' });
+    $('#helpBtn2').addEventListener('click', function () { closeModal(); openHelp(false); });
+    $('#exportBtn').addEventListener('click', function () { closeModal(); openExport(); });
+    $('#adultBtn').addEventListener('click', function () { openAdult('pause'); });
+    $('#toTitleBtn').addEventListener('click', function () { closeModal(); toTitle(); });
+  }
+
+  // ---------- 기록 옮기기 · 받기 ----------
+  function saveSummary(s, name) {
+    var pets = 0;
+    (s.slots || []).forEach(function (x) { if (x && x.pet) pets++; });
+    var dex = s.dex ? Object.keys(s.dex).length : 0;
+    var zone = s.maxZone >= 0 ? E.ZONES[s.maxZone] : null;
+    function line(items) { return '<span>' + items.map(function (x) { return '<i>' + x + '</i>'; }).join(' · ') + '</span>'; }
+    return '<div class="xfer-card"><b>🦝 ' + U.esc(name) + '</b>' +
+      line(['💰 ' + E.fmt(s.coins || 0), '👟 ' + E.fmt(s.speed || 0), '🐾 펫 ' + pets + '마리', '📖 ' + dex + '/' + E.PET_COUNT]) +
+      line([zone ? zone.icon + ' ' + zone.name + '까지 가 봤어요' : '아직 첫 구역 전이에요', '⏱️ ' + Math.round((s.t || 0) / 60) + '분 놀았어요']) + '</div>';
+  }
+  function copyText(text, ta, btn, doneLabel) {
+    function picked() { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); }
+    function fallback() {
+      picked();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      btn.textContent = ok ? doneLabel : '글자를 길게 눌러 복사해요';
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () { btn.textContent = doneLabel; picked(); }, fallback);
+      } else fallback();
+    } catch (e) { fallback(); }
+  }
+  function openExport() {
+    if (!st || !profile) return;
+    save();
+    U.sfx.click();
+    var code = E.exportCode(st, profile.name, Date.now());
+    openModal('<h2>📤 기록 옮기기</h2>' +
+      '<p class="muted">아래 글자를 <b>모두</b> 복사해서, 다른 기기 처음 화면의 <b>📥 기록 받기</b>에 붙여 넣으면 거기서 이어서 해요.</p>' +
+      saveSummary(profile.save, profile.name) +
+      '<textarea id="codeOut" class="code" readonly rows="4" spellcheck="false" aria-label="기록 코드"></textarea>' +
+      '<p class="muted small">어른에게 보내 주면 어디까지 했는지 볼 수 있어요. 이 기기의 기록은 그대로 남아요.</p>' +
+      '<div class="row"><button id="copyBtn" type="button">📋 복사하기</button><button class="secondary" data-close>닫기</button></div>',
+      { cls: 'xfer', onClose: function () { if (mode === 'play') openPause(); } });
+    var ta = $('#codeOut'), btn = $('#copyBtn');
+    ta.value = code;
+    btn.addEventListener('click', function () { U.sfx.click(); copyText(code, ta, btn, '✅ 복사했어요!'); });
+  }
+  var IMPORT_ERR = {
+    format: '기록 코드가 아니에요. <b>EGG1.</b>로 시작하는 글자를 붙여 넣어 주세요.',
+    broken: '코드가 잘렸거나 바뀌었어요. 처음부터 끝까지 다시 복사해 주세요.'
+  };
+  function openImport() {
+    U.sfx.click();
+    openModal('<h2>📥 기록 받기</h2>' +
+      '<p class="muted">다른 기기에서 <b>⏸ → 📤 기록 옮기기</b>로 복사한 글자를 여기에 붙여 넣어요.</p>' +
+      '<textarea id="codeIn" class="code" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="EGG1. 로 시작하는 글자" aria-label="기록 코드 붙여 넣기"></textarea>' +
+      '<p id="importMsg" class="xfer-msg" hidden></p>' +
+      '<div id="importBox" hidden></div>' +
+      '<div class="row"><button class="secondary" data-close>닫기</button></div>', { cls: 'xfer' });
+    var ta = $('#codeIn'), msg = $('#importMsg'), box = $('#importBox');
+    function check() {
+      var r = E.importCode(ta.value);
+      box.hidden = true; box.innerHTML = '';
+      msg.hidden = r.ok || r.error === 'empty';
+      if (!r.ok) { msg.innerHTML = IMPORT_ERR[r.error] || ''; return; }
+      var same = null;
+      store.profiles.forEach(function (pr) { if (pr.name === r.name) same = pr; });
+      var html = '<p class="xfer-ok">✅ 기록을 찾았어요!</p>' + saveSummary(r.data, r.name);
+      if (same) {
+        html += '<p class="muted small">이 기기에도 <b>' + U.esc(same.name) + '</b>' + U.josa(same.name, '이', '가').slice(same.name.length) + ' 있어요 — 지금 기록: <span class="nw">' + profileSummary(same) + '</span></p>' +
+          '<button id="importGo" type="button" class="wide">🔁 받은 기록으로 바꾸기</button>';
+      } else if (store.profiles.length >= MAX_PROFILES) {
+        html += '<p class="xfer-msg">사람이 4명 꽉 찼어요. 닫고 🗑로 한 명을 지운 뒤 다시 받아 주세요.</p>';
+      } else {
+        var lastCh = r.name.charCodeAt(r.name.length - 1) - 0xAC00;
+        var ro = lastCh >= 0 && lastCh <= 11171 && lastCh % 28 && lastCh % 28 !== 8 ? '으로' : '로';  // 받침 있으면 '으로'(ㄹ 받침은 '로')
+        html += '<button id="importGo" type="button" class="wide">▶ ' + U.esc(r.name) + ro + ' 이어서 하기</button>';
+      }
+      box.innerHTML = html;
+      box.hidden = false;
+      var go = $('#importGo');
+      if (!go) return;
+      var armed = false, tm = 0;
+      go.addEventListener('click', function () {
+        U.unlock();
+        if (same && !armed) {   // 있던 기록이 없어지니까 한 번 더 확인
+          armed = true; go.classList.add('armed'); go.textContent = '한 번 더 누르면 바꿔요 (지금 기록은 없어져요)';
+          U.sfx.click();
+          tm = setTimeout(function () { armed = false; go.classList.remove('armed'); go.textContent = '🔁 받은 기록으로 바꾸기'; }, 3500);
+          return;
+        }
+        clearTimeout(tm);
+        var pr = same || { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: r.name, created: Date.now(), save: null };
+        pr.save = r.data;
+        pr.updated = Date.now();
+        if (!same) store.profiles.push(pr);
+        writeStore();
+        U.sfx.hatch();
+        closeModal();
+        startProfile(pr);
+        toast('📥 ' + U.esc(pr.name) + '의 기록을 받았어요!');
+      });
+    }
+    ta.addEventListener('input', check);
+    ta.addEventListener('paste', function () { setTimeout(check, 0); });
+  }
+
+  // ---------- 위쪽 단추 ----------
+  $('#pauseBtn').addEventListener('click', function () { U.unlock(); openPause(); });
+  $('#dexBtn').addEventListener('click', function () { U.unlock(); openDex(); });
+  $('#homeBtn').addEventListener('click', function () { U.unlock(); goHome(); });
+  $('#soundBtn').addEventListener('click', function () { U.unlock(); toggleSound(); });
+  function toggleSound() {
+    U.setMuted(!U.isMuted());
+    store.muted = U.isMuted();
+    writeStore();
+    $('#soundBtn').textContent = U.isMuted() ? '🔇' : '🔊';
+    if (!U.isMuted()) U.sfx.click();
+  }
+  $('#soundBtn').textContent = U.isMuted() ? '🔇' : '🔊';
+  function goHome() {
+    if (!st || mode !== 'play' || modalOpen) return;
+    if (st.player.carry) { U.sfx.nope(); toast('🥚 알을 들고는 순간이동할 수 없어요. 걸어서 가져가요!', 'warn'); return; }
+    if (st.player.y < E.BASE_TOP) { toast('🏠 이미 집 마당이에요!'); return; }
+    E.goHome(st);
+    U.sfx.deliver();
+    snapCamera(st);
+    fx(st.player.x, st.player.y + 1.3, '🏠 집이에요!', '#fff');
+  }
+
+  // ---------- 처음 화면 · 사람 고르기 ----------
+  var titleEl = $('#title'), hudEl = $('#hud');
+  function profileSummary(pr) {
+    var s = pr.save;
+    if (!s) return '새로 시작';
+    var pets = 0;
+    (s.slots || []).forEach(function (x) { if (x && x.pet) pets++; });
+    var dex = s.dex ? Object.keys(s.dex).length : 0;
+    return '💰' + E.fmt(s.coins || 0) + ' · 👟' + E.fmt(s.speed || 0) + ' · 📖' + dex + '/' + E.PET_COUNT;
+  }
+  function renderTitle() {
+    var list = $('#profiles');
+    list.innerHTML = '';
+    store.profiles.forEach(function (pr) {
+      var row = el('div', 'prof');
+      var b = el('button', 'prof-go', '<span class="nm">🦝 ' + U.esc(pr.name) + '</span><small>' + profileSummary(pr) + '</small>');
+      b.addEventListener('click', function () { U.unlock(); U.sfx.click(); startProfile(pr); });
+      var del = el('button', 'prof-del', '🗑');
+      del.setAttribute('aria-label', U.esc(pr.name) + ' 지우기');
+      var armed = false, tm = 0;
+      del.addEventListener('click', function () {
+        U.unlock();
+        if (!armed) {
+          armed = true; del.classList.add('armed'); del.textContent = '한 번 더 누르면 지워요';
+          tm = setTimeout(function () { armed = false; del.classList.remove('armed'); del.textContent = '🗑'; }, 3000);
+          return;
+        }
+        clearTimeout(tm);
+        store.profiles = store.profiles.filter(function (x) { return x !== pr; });
+        if (store.lastId === pr.id) store.lastId = null;
+        writeStore();
+        renderTitle();
+      });
+      row.appendChild(b); row.appendChild(del);
+      list.appendChild(row);
+    });
+    var newBox = $('#newProfile');
+    newBox.hidden = store.profiles.length >= MAX_PROFILES;
+    $('#fullNote').hidden = store.profiles.length < MAX_PROFILES;
+  }
+  $('#newForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    U.unlock();
+    if (lockedNow()) { showLockScreen(); return; }
+    var input = $('#newName');
+    var name = (input.value || '').trim().slice(0, 8);
+    if (!name) name = '살금이 ' + (store.profiles.length + 1) + '호';
+    var pr = { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: name, created: Date.now(), save: null };
+    store.profiles.push(pr);
+    writeStore();
+    input.value = '';
+    U.sfx.click();
+    startProfile(pr);
+  });
+  $('#titleHelp').addEventListener('click', function () { U.unlock(); openHelp(false); });
+  $('#titleImport').addEventListener('click', function () { U.unlock(); openImport(); });
+  $('#titleAdult').addEventListener('click', function () { U.unlock(); openAdult(); });
+
+  function startProfile(pr) {
+    if (lockedNow()) { showLockScreen(); return; }
+    profile = pr;
+    store.lastId = pr.id;
+    var r = null;
+    if (pr.save) { try { r = E.restore(pr.save, Date.now()); } catch (err) { r = null; } }
+    var first = !r;
+    st = r ? r.st : E.newState({});
+    view.name = pr.name;
+    view.fx = []; view.puffs = [];
+    mode = 'play';
+    titleEl.hidden = true;
+    hudEl.hidden = false;
+    snapCamera(st);
+    save();
+    if (first) openHelp(true);
+    else if (r.away >= 60 && (r.earned >= 1 || r.hatched.length)) {
+      var hatched = r.hatched.map(function (p) { return E.species(p.zone, p.rarity).emoji; }).join(' ');
+      openModal('<h2>👋 다시 왔네요, ' + U.esc(pr.name) + '!</h2>' +
+        '<p class="big-line">자리를 비운 ' + Math.round(r.away / 60) + '분 동안<br>펫들이 동전을 모았어요!<br>💰 <b>+' + E.fmt(r.earned) + '</b></p>' +
+        (hatched ? '<p>그동안 태어난 친구: <span class="em">' + hatched + '</span></p>' : '') +
+        '<div class="row"><button data-close>좋아요! ▶</button></div>', { cls: 'welcome' });
+    }
+  }
+  function toTitle() {
+    save();
+    mode = 'title';
+    st = null; profile = null;
+    hudEl.hidden = true;
+    actBtn.hidden = true;
+    $('#chase').hidden = true;
+    $('#hint').hidden = true;
+    titleEl.hidden = false;
+    renderTitle();
+  }
+
+  // ---------- 놀이 시간 잠금 · 어른 메뉴 ----------
+  // 규칙은 js/engine/time-lock.js. 기기(주소) 하나에 잠금 하나 — 사람을 바꿔도 같은 시간이에요.
+  var lock = L.parse(U.storeGet(L.KEY));
+  var lockUi = null;          // 'lock' = 잠금 화면 · 'adult' = 어른 메뉴가 떠 있어요
+  var lastLeft = null;        // 10 · 5 · 1분 알림을 한 번씩만 하려고
+  var padKey = null;          // 숫자판이 떠 있으면 키보드 숫자도 받아요
+  var pinFails = 0, pinWaitUntil = 0;
+  var timerEl = $('#timer'), titleTimeEl = $('#titleTime');
+  function readLock() { lock = L.parse(U.storeGet(L.KEY)); return lock; }   // 다른 창에서 바꾼 것도 따라가요
+  function writeLock() { U.storeSet(L.KEY, L.stringify(lock)); }
+  function lockedNow() { return L.locked(readLock(), Date.now()); }
+  function leftNoteHtml() {
+    if (!L.limited(readLock())) return '';
+    return '<p class="time-note">⏰ 남은 놀이 시간 <b>' + L.fmtLeft(L.left(lock, Date.now())) + '</b></p>';
+  }
+  function lockTick() {
+    var now = Date.now();
+    readLock();
+    var left = L.left(lock, now);
+    if (!L.limited(lock)) {
+      if (!timerEl.hidden) timerEl.hidden = true;
+      if (!titleTimeEl.hidden) titleTimeEl.hidden = true;
+    } else {
+      var txt = L.fmtLeft(left);
+      timerEl.hidden = false;
+      timerEl.className = 'pill time' + (left <= 5 * 60000 ? ' low' : '');
+      timerEl.innerHTML = '<span class="i">⏰</span><b>' + txt + '</b>';
+      titleTimeEl.hidden = false;
+      titleTimeEl.innerHTML = '⏰ 남은 놀이 시간 <b>' + txt + '</b>';
+    }
+    var w = L.warnAt(lastLeft, left);
+    lastLeft = left;
+    if (w && mode === 'play') { toast('⏰ 놀이 시간이 <b>' + w + '분</b> 남았어요', 'warn'); U.sfx.gift(); }
+    if (left <= 0 && !lockUi) showLockScreen();
+  }
+  function showLockScreen() {
+    var who = profile ? profile.name : '';
+    if (mode === 'play') toTitle();          // 저장하고 처음 화면으로
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    lockUi = null;
+    openModal('<div class="lock-ic">⏰</div><h2>놀이 시간이 끝났어요</h2>' +
+      '<p class="big-line">잘 놀았어요!<br>다음에 또 만나요 🦝</p>' +
+      (who ? '<p class="muted">' + U.esc(who) + '의 놀이는 저장했어요.</p>' : '') +
+      '<p class="muted">더 놀고 싶으면 어른에게 물어봐요.</p>' +
+      '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 어른 메뉴</button></div>',
+      { cls: 'lockscreen sticky' });
+    lockUi = 'lock';
+    $('#lockAdult').addEventListener('click', function () { U.unlock(); openAdult(); });
+  }
+
+  // 숫자판(비밀번호 · 답 번호)
+  function padHtml(len) {
+    var dots = '';
+    for (var i = 0; i < len; i++) dots += '<i></i>';
+    var ks = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
+    return '<div class="pin-dots" aria-hidden="true">' + dots + '</div><div class="keypad">' + ks.map(function (k) {
+      if (k === 'back') return '<button type="button" class="secondary" data-k="back" aria-label="하나 지우기">⌫</button>';
+      if (k === 'clear') return '<button type="button" class="secondary" data-k="clear" aria-label="모두 지우기">지우기</button>';
+      return '<button type="button" data-k="' + k + '">' + k + '</button>';
+    }).join('') + '</div>';
+  }
+  function pinPad(len, done) {
+    var val = '', busy = false;
+    var dots = panel.querySelectorAll('.pin-dots i');
+    function paint() { for (var i = 0; i < dots.length; i++) dots[i].className = i < val.length ? 'on' : ''; }
+    function press(k) {
+      if (busy) return;
+      if (k === 'back') val = val.slice(0, -1);
+      else if (k === 'clear') val = '';
+      else if (/^\d$/.test(k) && val.length < len) val += k;
+      U.sfx.click();
+      paint();
+      if (val.length === len) {
+        busy = true;
+        var v = val;
+        setTimeout(function () { if (lockUi === 'adult' && modalOpen) done(v); }, 150);
+      }
+    }
+    panel.querySelector('.keypad').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-k]');
+      if (b) press(b.getAttribute('data-k'));
+    });
+    padKey = function (e) {
+      var m = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+      if (m) { press(m[1]); return true; }
+      if (e.code === 'Backspace') { press('back'); return true; }
+      return false;
+    };
+    paint();
+  }
+  function msgHtml(msg) { return '<p class="xfer-msg"' + (msg ? '>' + msg : ' hidden>') + '</p>'; }
+  // 세 번 틀리면 30초 쉬어요(아이가 아무 숫자나 계속 눌러 보는 것 막기)
+  function tooMany(now) {
+    if (now < pinWaitUntil) return Math.ceil((pinWaitUntil - now) / 1000) + '초 뒤에 다시 해 주세요.';
+    if (++pinFails >= 3) { pinFails = 0; pinWaitUntil = now + 30000; return '세 번 틀렸어요. 30초 뒤에 다시 해 주세요.'; }
+    return null;
+  }
+
+  // 어른 메뉴 창들 — 닫으면: 시간이 끝났으면 잠금 화면, 멈춤에서 왔으면 멈춤으로
+  function adultDone(back) {
+    return function () {
+      lockUi = null;
+      if (lockedNow()) { showLockScreen(); return; }
+      lockTick();
+      if (back === 'pause' && mode === 'play') openPause();
+    };
+  }
+  function adultOpen(title, html, back) {
+    lockUi = 'adult';
+    openModal('<h2>' + title + '</h2>' + html, { cls: 'adult', onClose: adultDone(back) });
+  }
+  function openAdult(back) {
+    U.sfx.click();
+    if (!L.hasPin(readLock())) adultSetPin(back, false);
+    else adultAsk(back);
+  }
+  function adultAsk(back, msg) {
+    adultOpen('🔒 어른 메뉴',
+      '<p class="muted">어른 비밀번호 4자리를 눌러 주세요.</p>' + padHtml(L.PIN_LEN) + msgHtml(msg) +
+      '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>' +
+      '<button class="link" id="forgotBtn" type="button">비밀번호를 잊었어요</button>', back);
+    $('#forgotBtn').addEventListener('click', function () { U.sfx.click(); adultForgot(back, L.newAsk()); });
+    pinPad(L.PIN_LEN, function (v) {
+      var now = Date.now();
+      if (now >= pinWaitUntil && L.checkPin(readLock(), v)) { pinFails = 0; adultMenu(back); return; }
+      U.sfx.nope();
+      adultAsk(back, tooMany(now) || '비밀번호가 달라요. 다시 눌러 주세요.');
+    });
+  }
+  function adultSetPin(back, changing, first, msg) {
+    var again = first != null;
+    adultOpen(changing ? '🔑 비밀번호 바꾸기' : '🔑 어른 비밀번호 정하기',
+      '<p class="muted">' + (again ? '확인하게 <b>한 번 더</b> 눌러 주세요.'
+        : changing ? '새 비밀번호 4자리를 눌러 주세요.'
+        : '놀이 시간을 정할 때 쓸 숫자 4자리를 정해 주세요.<br>아이에게는 알려 주지 마세요.') + '</p>' +
+      padHtml(L.PIN_LEN) + msgHtml(msg) +
+      '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
+    pinPad(L.PIN_LEN, function (v) {
+      if (!again) return adultSetPin(back, changing, v);
+      if (v !== first) { U.sfx.nope(); return adultSetPin(back, changing, null, '두 번 누른 숫자가 달라요. 처음부터 다시 해요.'); }
+      L.setPin(readLock(), v);
+      writeLock();
+      U.sfx.buy();
+      adultMenu(back, '🔑 비밀번호를 정했어요. 잊지 마세요!');
+    });
+  }
+  function adultForgot(back, ask, msg) {
+    adultOpen('🔑 비밀번호를 잊었을 때',
+      '<p class="muted">이 <b>물음 번호</b>를 컴퓨터의 <b>tools/lock-reset.js</b>나 Claude에게 알려 주고, 받은 <b>답 번호</b> 6자리를 눌러 주세요.</p>' +
+      '<p class="lock-ask">물음 번호 <b>' + ask + '</b></p>' + padHtml(L.ASK_LEN) + msgHtml(msg) +
+      '<p class="muted small">맞으면 비밀번호와 놀이 시간 잠금이 지워져요. 게임 기록은 그대로예요.</p>' +
+      '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
+    pinPad(L.ASK_LEN, function (v) {
+      var now = Date.now();
+      if (now >= pinWaitUntil && L.checkAnswer(ask, v)) {
+        L.reset(readLock()); writeLock();
+        lastLeft = null; pinFails = 0; pinWaitUntil = 0;
+        adultSetPin(back, false, null);
+        return;
+      }
+      U.sfx.nope();
+      adultForgot(back, ask, tooMany(now) || '답 번호가 달라요. 다시 눌러 주세요.');
+    });
+  }
+  function adultMenu(back, note) {
+    var now = Date.now();
+    readLock();
+    var left = L.left(lock, now), on = L.limited(lock);
+    var status = !on ? '♾️ 지금은 <b>제한 없이</b> 놀아요'
+      : left > 0 ? '⏰ 남은 놀이 시간 <b>' + L.fmtLeft(left) + '</b>'
+      : '⏰ 놀이 시간이 <b>끝났어요</b>';
+    adultOpen('🔒 어른 메뉴',
+      (note ? '<p class="xfer-ok">' + note + '</p>' : '') +
+      '<p class="lock-status">' + status + '</p>' +
+      '<h3 class="lock-h">지금부터 놀 시간 주기</h3>' +
+      '<div class="lock-grid">' + L.CHOICES.map(function (m) {
+        return '<button type="button" data-min="' + m + '">⏰ ' + L.label(m) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="col">' +
+      (on && left > 0 ? '<button class="secondary" id="stopNowBtn" type="button">⏹ 지금 그만하기</button>' : '') +
+      (on ? '<button class="secondary" id="unlimitBtn" type="button">♾️ 제한 없이 놀기 (잠금 끄기)</button>' : '') +
+      '<button class="secondary" id="changePinBtn" type="button">🔑 비밀번호 바꾸기</button>' +
+      '<button data-close type="button">닫기</button></div>' +
+      '<p class="muted small">시간은 이 기기에서 진짜 시계로 세요. 멈춤을 누르거나 창을 닫아도 줄어들어요. 끝나면 저장하고 잠가요. 사람을 바꿔도 같은 시간이에요.</p>', back);
+    panel.querySelector('.lock-grid').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-min]');
+      if (!b) return;
+      L.grant(readLock(), +b.getAttribute('data-min'), Date.now());
+      writeLock();
+      lastLeft = null;
+      U.sfx.buy();
+      closeModal();
+    });
+    var sb = $('#stopNowBtn'), ub = $('#unlimitBtn');
+    if (sb) sb.addEventListener('click', function () { L.stopNow(readLock(), Date.now()); writeLock(); U.sfx.click(); closeModal(); });
+    if (ub) ub.addEventListener('click', function () { L.unlimit(readLock()); writeLock(); lastLeft = null; U.sfx.click(); closeModal(); });
+    $('#changePinBtn').addEventListener('click', function () { U.sfx.click(); adultSetPin(back, true); });
+  }
+
+  // ---------- 저장 ----------
+  function save() {
+    if (!profile || !st) return;
+    profile.save = E.serialize(st, Date.now());
+    profile.updated = Date.now();
+    writeStore();
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      save();
+      if (mode === 'play' && !modalOpen) openPause();
+    } else lockTick();
+  });
+  window.addEventListener('pagehide', save);
+
+  // ---------- 위쪽 숫자판 ----------
+  var hudCoins = $('#coins'), hudRate = $('#rate'), hudSpeed = $('#speed'), hudGain = $('#gain');
+  var hudGuard = $('#guard');
+  var hudWhere = $('#where'), hudGoal = $('#goal'), hudGoalBar = $('#goal .bar i'), hudGoalText = $('#goal .txt');
+  var chaseEl = $('#chase'), hintEl = $('#hint');
+  var lastHud = {};
+  function setText(node, key, val) {
+    if (lastHud[key] === val) return;
+    lastHud[key] = val;
+    node.innerHTML = val;
+  }
+  function nextLockedZone() {
+    for (var k = 1; k < E.ZONES.length; k++) if (st.speed < E.ZONES[k].req) return k;
+    return -1;
+  }
+  function chaseInfo() {
+    var c = st.player.carry;
+    if (!c) return null;
+    var g = st.zones[c.zone].guard;
+    if (g.state !== 'alert' && g.state !== 'chase') return null;
+    return { k: c.zone, state: g.state, left: Math.max(0, Math.ceil(st.player.y - E.safeLine(c.zone))) };
+  }
+  function hintText() {
+    var p = st.player;
+    if (p.carry) return st.stats.stolen < 3 ? '⬇ 알을 집 마당까지 가져가요!' : null;
+    if (st.stats.stolen === 0) return '⬆ 위쪽 🍄 버섯 숲에서 둥지의 알을 주워요. 엄마 동물이 💤 잘 때 살금살금!';
+    if (st.stats.hatched === 0) return '🪺 알이 깨어나면 펫이 동전을 벌어요. 알을 더 가져와요!';
+    if (st.treadLv === 1 && st.coins >= E.TREAD_COST[0]) return '🏪 가게에서 🏃 달리기 기계를 올려 보세요!';
+    var nk = nextLockedZone();
+    if (nk === 1 && st.speed < E.ZONES[1].req && st.stats.stolen >= 3) return '🏃 달리기 기계 위에 서 있으면 속도 👟가 올라요. 👟60이면 🌼 꽃밭 언덕이 열려요!';
+    return null;
+  }
+  function updateHud() {
+    var rate = E.totalRate(st);
+    setText(hudCoins, 'c', E.fmt(st.coins));
+    setText(hudRate, 'r', '+' + E.fmt(rate) + '/초');
+    setText(hudSpeed, 's', E.fmt(st.speed));
+    setText(hudGain, 'g', st.onTread ? '+' + E.fmt(E.treadGain(st.treadLv)) + '/초' : '');
+    var p = st.player, k = E.zoneAt(p.y);
+    var where = p.y < E.BASE_TOP ? '🏠 살금이네 집' : k >= 0 ? E.ZONES[k].icon + ' ' + E.ZONES[k].name : '🛤️ 길';
+    setText(hudWhere, 'w', where);
+    // 이 구역 엄마 동물이 자는지 깼는지
+    var gs = null;
+    if (k >= 0 && !chaseInfo()) {
+      var gg = st.zones[k].guard, ge = E.ZONES[k].guard.emoji;
+      if (gg.state === 'sleep') gs = { t: ge + ' 💤 쿨쿨 자요', c: 'sleep' };
+      else if (gg.state === 'stir') gs = { t: ge + ' 💭 뒤척여요… 곧 깨요', c: 'stir' };
+      else if (gg.state === 'look') gs = { t: ge + ' 👀 보고 있어요! 기다려요', c: 'look' };
+      else gs = { t: ge + ' 🚶 집으로 가요', c: 'stir' };
+    }
+    if (gs) {
+      setText(hudGuard, 'gd', gs.t);
+      if (lastHud.gdc !== gs.c) { lastHud.gdc = gs.c; hudGuard.className = 'pill guard ' + gs.c; }
+      if (hudGuard.hidden) hudGuard.hidden = false;
+    } else if (!hudGuard.hidden) hudGuard.hidden = true;
+    var nk = nextLockedZone();
+    if (nk >= 0) {
+      var req = E.ZONES[nk].req, prev = E.ZONES[nk - 1].req;
+      var frac = U.clamp((st.speed - prev) / (req - prev), 0, 1);
+      setText(hudGoalText, 'gt', '다음 ' + E.ZONES[nk].icon + ' 👟' + E.fmt(req));
+      var wv = Math.round(frac * 100) + '%';
+      if (lastHud.gb !== wv) { lastHud.gb = wv; hudGoalBar.style.width = wv; }
+    } else {
+      setText(hudGoalText, 'gt', '모든 구역이 열렸어요! 🌙');
+      if (lastHud.gb !== '100%') { lastHud.gb = '100%'; hudGoalBar.style.width = '100%'; }
+    }
+    // 행동 단추
+    var hb = hintButton(E.actionHint(st));
+    if (!hb) { if (!actBtn.hidden) actBtn.hidden = true; }
+    else {
+      if (actBtn.hidden) actBtn.hidden = false;
+      setText(actIcon, 'ai', hb.ic);
+      setText(actLabel, 'al', hb.lb);
+      if (lastHud.acls !== hb.cls) { lastHud.acls = hb.cls; actBtn.className = 'act ' + hb.cls; }
+    }
+    // 쫓기는 중
+    var ci = chaseInfo();
+    if (ci) {
+      var z = E.ZONES[ci.k];
+      var msg = ci.state === 'alert'
+        ? '❗ ' + z.guard.emoji + ' ' + U.josa(z.guard.name, '이', '가') + ' 깨고 있어요! 얼른 아래로!'
+        : z.guard.emoji + ' ' + U.josa(z.guard.name, '이', '가') + ' 쫓아와요! ⬇ 안전선까지 <b>' + ci.left + '</b>칸';
+      setText(chaseEl, 'ch', msg);
+      if (chaseEl.hidden) chaseEl.hidden = false;
+    } else if (!chaseEl.hidden) chaseEl.hidden = true;
+    var ht = ci ? null : hintText();
+    if (ht) { setText(hintEl, 'h', ht); if (hintEl.hidden) hintEl.hidden = false; }
+    else if (!hintEl.hidden) hintEl.hidden = true;
+  }
+
+  // ---------- 매 틀 ----------
+  var last = 0, saveTimer = 0, treadFx = 0, thump = 0, puffT = 0;
+  var forced = null;   // 확인용: 정해 둔 방향으로 움직이기
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.1, Math.max(0, (now - (last || now)) / 1000));
+    last = now;
+    step(dt);
+    draw();
+  }
+  function draw() {
+    try {
+      D.render(ctx, mode === 'play' && st ? st : demo, view);
+    } catch (err) {
+      if (!draw.warned) { draw.warned = true; console.error(err); }
+    }
+  }
+  function step(dt) {
+    view.time += dt;
+    if (dropArmed > 0) dropArmed = Math.max(0, dropArmed - dt);
+
+    if (mode === 'play' && st) {
+      if (!modalOpen) {
+        var ev = E.update(st, dt, forced || inputVec());
+        if (ev.length) handleEvents(ev);
+        var p = st.player;
+        if (st.onTread) {
+          treadFx += dt;
+          if (treadFx >= 0.5) {
+            treadFx = 0;
+            fx(p.x + (Math.random() - 0.5) * 0.6, p.y + 1.1, '👟+' + E.fmt(E.treadGain(st.treadLv) * 0.5), '#bdf7ff', { life: 0.9, size: 0.34 });
+            U.sfx.tick(st.treadLv);
+          }
+        }
+        var ci = chaseInfo();
+        if (ci && ci.state === 'chase') {
+          thump += dt;
+          if (thump >= 0.42) { thump = 0; U.sfx.thump(); }
+        } else thump = 0.3;
+        if (p.moving) {
+          puffT += dt;
+          if (puffT > 0.07) {
+            puffT = 0;
+            view.puffs.push({ x: p.x + (Math.random() - 0.5) * 0.3, y: p.y - 0.35, t: 0, life: 0.45 });
+            if (view.puffs.length > 30) view.puffs.shift();
+          }
+        }
+        saveTimer += dt;
+        if (saveTimer > 5) { saveTimer = 0; save(); }
+      }
+      updateCamera(st, dt);
+      updateHud();
+    } else {
+      // 처음 화면 뒤: 천천히 둘러보기
+      var t = view.time * 0.12;
+      view.camX = E.W / 2;
+      view.camY = 12 + (Math.sin(t) + 1) * 18;
+      E.update(demo, dt, {});
+    }
+    view.shake = Math.max(0, view.shake - dt);
+    view.fx = view.fx.filter(function (f) { f.t += dt; return f.t < f.life; });
+    view.puffs = view.puffs.filter(function (f) { f.t += dt; return f.t < f.life; });
+  }
+
+  // ---------- 시작 ----------
+  var nojs = document.querySelector('.nojs-hint');
+  if (nojs) nojs.parentNode.removeChild(nojs);
+  hudEl.hidden = true;
+  titleEl.hidden = false;
+  renderTitle();
+  requestAnimationFrame(frame);
+  lockTick();
+  setInterval(lockTick, 1000);
+
+  // 테스트 · 확인용 (화면 밖에서 상태를 볼 수 있게)
+  window.__egg = {
+    get state() { return st; },
+    get view() { return view; },
+    startNew: function (name) { var pr = { id: 'pt' + Date.now(), name: name || '테스트', created: Date.now(), save: null }; store.profiles.push(pr); writeStore(); startProfile(pr); closeModal(); },
+    closeModal: closeModal,
+    lockTick: function () { lockTick(); return { ui: lockUi, left: L.left(readLock(), Date.now()) }; },
+    action: doAction,
+    // 화면이 숨어 있어도 시간을 흘려 보며 확인해요: run(초, 오른쪽, 위쪽)
+    run: function (sec, mx, my) {
+      forced = (mx || my) ? { mx: mx || 0, my: my || 0 } : { mx: 0, my: 0 };
+      for (var t = 0; t < sec; t += 1 / 30) step(1 / 30);
+      forced = null;
+      draw();
+      return { x: +st.player.x.toFixed(2), y: +st.player.y.toFixed(2), coins: Math.floor(st.coins), speed: Math.floor(st.speed) };
+    }
+  };
+}());
+
+</script>
+<script>
+/* 오프라인 저장: https 주소(또는 이 컴퓨터 localhost)에서만 켜져요 */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>
