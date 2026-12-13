@@ -539,6 +539,39 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
   .panel .choices button { min-height: 68px; }
 }
 
+/* ===== 화면 돌리기 · 손 바꾸기 ===== */
+#frontBtn { pointer-events: auto; border: 3px solid #5a3418; border-radius: 16px; background: #8ee8ff; font-size: 15px; font-weight: 900; min-height: 46px; padding: 0 12px; box-shadow: 0 3px 0 rgba(0,0,0,0.25); white-space: nowrap; }
+#frontBtn[hidden] { display: none; }
+.hands-title { margin: 8px 0 4px; font-size: 17px; font-weight: 900; color: #5a3418; }
+.hands { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.panel .hands button { background: #efe6d4; font-size: 17px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.panel .hands button small { font-size: 12px; font-weight: 800; color: #6a5434; }
+.panel .hands button.on { background: #ffe066; }
+
+/* 손 바꾸기: 조이스틱은 오른쪽, 단추는 왼쪽 */
+body.swap #stick { left: auto; right: calc(env(safe-area-inset-right, 0px) + 94px); margin: 0 -64px -64px 0; }
+body.swap .act { right: auto; left: calc(env(safe-area-inset-left, 0px) + 22px); }
+body.swap .skill.dash { right: auto; left: calc(env(safe-area-inset-left, 0px) + 134px); }
+body.swap .skill.jump { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18px); }
+body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18px); }
+@media (max-width: 560px) {
+  #frontBtn { font-size: 12px; min-height: 40px; padding: 0 8px; }
+  body.swap #stick { right: calc(env(safe-area-inset-right, 0px) + 76px); margin: 0 -58px -58px 0; }
+  body.swap .act { left: 14px; }
+  body.swap .skill.dash { left: 108px; }
+  body.swap .skill.jump { left: 12px; }
+  body.swap #giveBtn { left: 12px; }
+  body.swap #hint { left: auto; right: 10px; text-align: right; }
+}
+@media (max-height: 480px) {
+  #frontBtn { font-size: 12px; min-height: 36px; padding: 0 8px; }
+  body.swap #stick { right: calc(env(safe-area-inset-right, 0px) + 80px); margin: 0 -56px -56px 0; }
+  body.swap .act { left: 16px; }
+  body.swap .skill.dash { left: calc(env(safe-area-inset-left, 0px) + 104px); }
+  body.swap .skill.jump { left: calc(env(safe-area-inset-left, 0px) + 12px); }
+  body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 112px); }
+}
+
 </style>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -582,6 +615,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       <button type="button" data-view="1">👁️ 1인칭</button>
       <button type="button" data-view="3" class="on">🧍 3인칭</button>
     </div>
+    <button id="frontBtn" type="button" hidden>🧭 정면</button>
     <button id="friendBtn" type="button">👫 같이</button>
     </div>
   </div>
@@ -2694,8 +2728,11 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     view.F1 = Math.min(Math.max(h * 0.75, w * 0.56), w * 0.85);
     view.cy1 = h * (view.mirror ? 0.36 : 0.42) + view.F1 * SIN1 / COS1;
   }
-  function thirdCam(view) {
-    return { fp: false, x: view.camX, y: view.camY - DIST * COS, h: DIST * SIN, F: view.F, mx: view.w / 2, my: view.cy, s: 0, c: 1, cp: COS, sp: SIN, yaw: 0 };
+  function thirdCam(view, yaw) {
+    if (yaw == null) yaw = view.mode === 3 ? view.yaw || 0 : 0;     // 1인칭에서 날아갈 때는 정면에서 보여 줘요
+    if (Math.abs(yaw) < 0.002) return { fp: false, x: view.camX, y: view.camY - DIST * COS, h: DIST * SIN, F: view.F, mx: view.w / 2, my: view.cy, s: 0, c: 1, cp: COS, sp: SIN, yaw: 0 };
+    var s = Math.sin(yaw), co = Math.cos(yaw), back = DIST * COS;
+    return { fp: false, turned: true, x: view.camX - s * back, y: view.camY - co * back, h: DIST * SIN, F: view.F, mx: view.w / 2, my: view.cy, s: s, c: co, cp: COS, sp: SIN, yaw: yaw };
   }
   // 살금이를 따라가는 자리(3인칭)
   function camTarget(view, s) {
@@ -2708,8 +2745,15 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     var ahead = chased ? -5.5 : p.carry ? -6 : -2.5 + 3.3 * out;
     var half = view.w / 2 / view.T;
     var tx = half * 2 >= E.W ? E.W / 2 + (p.x - E.W / 2) * 0.25 : Math.max(half * 0.8, Math.min(E.W - half * 0.8, p.x));
-    var back = view.camY - unproject(thirdCam(view), view.w / 2, view.h).y;   // 바라보는 자리에서 화면 맨 아래까지
+    var back = view.camY - unproject(thirdCam(view, 0), view.w / 2, view.h).y;   // 바라보는 자리에서 화면 맨 아래까지
     var ty = Math.max(back - 1.5, Math.min(E.WORLD_H, p.y + ahead));           // 땅 밖이 너무 많이 보이지 않게
+    var yaw = view.mode === 3 ? view.yaw || 0 : 0;
+    if (yaw) {                                        // 화면을 돌렸으면 살금이를 가운데에, 아래 안내 글보다 위에
+      var k = Math.min(1, Math.abs(yaw) / 0.6);
+      var off = unproject(thirdCam(view, 0), view.w / 2, view.h * 0.66).y - view.camY;
+      tx += (p.x - Math.sin(yaw) * off - tx) * k;
+      ty += (p.y - Math.cos(yaw) * off - ty) * k;
+    }
     return { x: tx, y: ty };
   }
   function camera(view, st) {
@@ -2784,10 +2828,12 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     var c = camera(v, st);
     v.cam = c;
     var fp = c.fp, mirror = !!v.mirror;
+    var free = fp || !!c.turned;            // 3인칭도 돌려 보면 1인칭처럼 어느 쪽이든 그려요
+    var reach = fp ? RANGE1 : 54;
     var night = E.nightAmount(st.t);
     var horizon = c.my - c.F * (c.sp / c.cp);             // 지평선 높이
     var yNear, yTop, yFar;
-    if (fp) { yNear = c.y - RANGE1; yTop = c.y + RANGE1; yFar = yTop; }
+    if (free) { yNear = c.y - reach; yTop = c.y + reach; yFar = yTop; }
     else {
       var bottom = unproject(c, w / 2, h + 40).y - 2;     // 화면 맨 아래의 땅
       yNear = bottom > -90 ? bottom : v.camY - 12;
@@ -2804,13 +2850,14 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     function depth(x, y) { return (x - c.x) * c.s + (y - c.y) * c.c; }
     function side(x, y) { return (x - c.x) * c.c - (y - c.y) * c.s; }
     function seen(x, y, r) {
-      if (!fp) return true;
+      if (!free) return true;
       var d = depth(x, y);
-      if (d < -r - 0.5 || d > RANGE1) return false;
-      return Math.abs(side(x, y)) < Math.max(d, 0) * halfTan + r + 1.5;
+      if (d < -r - 0.5 || d > reach) return false;
+      var wide = fp ? d : d * c.cp + c.h * c.sp;          // 위에서 내려다보면 양옆이 더 보여요
+      return Math.abs(side(x, y)) < Math.max(wide, 0) * halfTan + r + 1.5;
     }
-    function seeY(y, ahead) { return fp ? Math.abs(y - c.y) < RANGE1 : y >= yNear - 2 && y <= v.camY + ahead; }
-    function add(x, y, fn, r) { if (seen(x, y, r || 1.5)) items.push({ k: fp ? depth(x, y) : y - c.y, fn: fn }); }
+    function seeY(y, ahead) { return free ? Math.abs(y - c.y) < reach : y >= yNear - 2 && y <= v.camY + ahead; }
+    function add(x, y, fn, r) { if (seen(x, y, r || 1.5)) items.push({ k: free ? depth(x, y) : y - c.y, fn: fn }); }
     function inView(q, m) { return !!q && q.x > -m && q.x < w + m && q.y > horizon - m && q.y < h + m; }
     function near(a, b) { return b > yNear - 2 && a < yTop; }
 
@@ -2827,11 +2874,11 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       var rel = E.angleDiff(c.yaw, az);
       return Math.abs(rel) < 1.25 ? c.mx + c.F * Math.tan(rel) : null;
     }
-    var sunX = fp ? skyX(SUN_AZ) : w * 0.64;
+    var sunX = free ? skyX(SUN_AZ) : w * 0.64;
     if (night > 0) {
-      var stars = fp ? 220 : 70;
+      var stars = free ? 220 : 70;
       for (i = 0; i < stars; i++) {                       // 별
-        var sx0 = fp ? skyX(hash(i, 90) * Math.PI * 2) : hash(i, 90) * w;
+        var sx0 = free ? skyX(hash(i, 90) * Math.PI * 2) : hash(i, 90) * w;
         if (sx0 == null) continue;
         var tw = (Math.sin(time * 2 + i * 1.7) + 1) / 2;
         ctx.fillStyle = 'rgba(255,255,230,' + night * (0.35 + tw * 0.65) + ')';
@@ -2850,10 +2897,10 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
         ctx.beginPath(); ctx.arc(sunX, sy, sunR, 0, Math.PI * 2); ctx.fill();
       }
       ctx.fillStyle = 'rgba(255,255,255,' + 0.85 * (1 - night) + ')';
-      var span = w * 1.3, clouds = fp ? 14 : 4;
+      var span = w * 1.3, clouds = free ? 14 : 4;
       for (i = 0; i < clouds; i++) {
         var cw = sunR * (2.2 + hash(i, 3));
-        var cx0 = fp ? skyX(hash(i, 4) * Math.PI * 2 + time * 0.012)
+        var cx0 = free ? skyX(hash(i, 4) * Math.PI * 2 + time * 0.012)
           : (((hash(i, 4) * span + time * (6 + i * 2) - v.camX * 4) % span) + span) % span - w * 0.15;
         if (cx0 == null) continue;
         var cy0 = hz * (0.22 + hash(i, 5) * 0.45);
@@ -2878,7 +2925,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       ctx.moveTo(0, hz + 1);
       for (var hx = 0; hx <= w + 24; hx += 24) {
         var lift;
-        if (fp) {
+        if (free) {
           var ang = c.yaw + Math.atan((hx - c.mx) / c.F);
           lift = 0.55 + 0.3 * Math.sin(ang * (n ? 9 : 7) + m[2]) + 0.15 * Math.sin(ang * (n ? 23 : 19));
         } else {
@@ -2892,9 +2939,9 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     });
 
     // ===== 땅 =====
-    ctx.fillStyle = rgb(fp ? rgbOf(OUT_COL[0]) : fogCol);
+    ctx.fillStyle = rgb(free ? rgbOf(OUT_COL[0]) : fogCol);
     ctx.fillRect(0, hz, w, h - hz + 1);
-    function fogOf(d) { return fp ? 0 : Math.max(0, Math.min(0.8, (d - DIST - 10) / 38)); }
+    function fogOf(d) { return free ? 0 : Math.max(0, Math.min(0.8, (d - DIST - 10) / 38)); }
     function fogged(col, f) { return rgb(mix(col, fogCol, f)); }
     function colsAt(ty) {
       var y = ty + 0.5;
@@ -2912,7 +2959,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     }
     // 땅 위 네모(x0~x1, y0~y1)
     function ground(x0, x1, y0, y1, fill, z) {
-      if (fp) { quad([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], fill); return; }
+      if (free) { quad([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], fill); return; }
       var a = P(x0, y0, z) || P(x0, c.y + 2, z), b = P(x0, y1, z);
       if (!a || !b) return;
       ctx.fillStyle = fill;
@@ -2925,7 +2972,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     }
     // 땅 위 동그라미(원근으로 납작하게)
     function disc(x, y, rx, ry, fill) {
-      if (fp) {
+      if (free) {
         if (!seen(x, y, rx)) return;
         var pts = [];
         for (var n = 0; n < 14; n++) { var t = n / 14 * Math.PI * 2; pts.push([x + Math.cos(t) * rx, y + Math.sin(t) * ry, 0]); }
@@ -2940,8 +2987,8 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       ctx.beginPath(); ctx.ellipse(m.x, (a.y + b.y) / 2, rx * m.s, Math.max(0.5, (a.y - b.y) / 2), 0, 0, Math.PI * 2); ctx.fill();
     }
 
-    if (fp) {
-      // 1인칭: 어느 쪽을 봐도 되게 칸마다 그려요(색이 같은 것끼리 모아서 한 번에)
+    if (free) {
+      // 1인칭 · 돌려 본 3인칭: 어느 쪽을 봐도 되게 칸마다 그려요(색이 같은 것끼리 모아서 한 번에)
       var baseB = {}, checkB = {};
       var rect = function (map, col, x0, x1, y0, y1) { (map[col] || (map[col] = [])).push([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]]); };
       var fill = function (map) {
@@ -2956,7 +3003,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
         if (depth(0, ry) < 0 && depth(E.W, ry) < 0 && depth(0, ry + 1) < 0 && depth(E.W, ry + 1) < 0) continue;
         var cs = colsAt(ry);
         rect(baseB, cs[0], 0, E.W, ry, ry + 1.03);
-        if (Math.abs(ry + 0.5 - c.y) < 22) {
+        if (Math.abs(ry + 0.5 - c.y) < (fp ? 22 : 32)) {
           for (var tx0 = (ry & 1) ? 1 : 0; tx0 < E.W; tx0 += 2) if (seen(tx0 + 0.5, ry + 0.5, 1)) rect(checkB, cs[1], tx0, tx0 + 1, ry, ry + 1);
         }
         if (E.zoneAt(ry + 0.5) === 2) {
@@ -3007,7 +3054,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       if (!near(a0, a1)) return;
       for (var yy = Math.max(a0, Math.floor(yNear)); yy < Math.min(a1, yTop); yy += 2) {
         var e1 = Math.min(a1, yy + 2);
-        var m = fp ? null : P(c.x, (yy + e1) / 2, 0), ff = m ? fogOf(m.d) : 0;
+        var m = free ? null : P(c.x, (yy + e1) / 2, 0), ff = m ? fogOf(m.d) : 0;
         ground(x0 - 0.18, x1 + 0.18, yy, e1, fogged(ROAD_EDGE, ff));
         ground(x0, x1, yy, e1, fogged(ROAD, ff));
       }
@@ -3055,16 +3102,16 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       var sl = E.safeLine(chaseK);
       var off = (time * 1.2) % 1.2;
       for (var dx = -off; dx < E.W; dx += 1.2) ground(Math.max(0, dx), Math.min(E.W, dx + 0.75), sl - 0.18, sl + 0.18, '#2ee67a');
-      if (fp) {                                   // 1인칭: 멀리서도 보이게 낮은 초록 울타리 빛
+      if (free) {                                 // 1인칭: 멀리서도 보이게 낮은 초록 울타리 빛
         for (var gx = 0; gx < E.W; gx += 3) {
           (function (x0) {
             add(x0 + 1.5, sl, function () { quad([[x0, sl, 0], [x0 + 3, sl, 0], [x0 + 3, sl, 0.7], [x0, sl, 0.7]], 'rgba(46,230,122,0.4)'); }, 1.5);
           }(gx));
         }
       }
-      var lq = P(Math.max(6, Math.min(18, p.x)), sl, fp ? 1.2 : 0);
+      var lq = P(Math.max(6, Math.min(18, p.x)), sl, free ? 1.2 : 0);
       if (inView(lq, 100)) late.push(function () {
-        text(ctx, (fp ? '' : '⬇ ') + '여기까지 오면 안전해요!', lq.x, lq.y - 14, Math.max(13, Math.min(20, lq.s * 0.4)), '#eafff1', { stroke: '#126b36' });
+        text(ctx, (free ? '' : '⬇ ') + '여기까지 오면 안전해요!', lq.x, lq.y - 14, Math.max(13, Math.min(20, lq.s * 0.4)), '#eafff1', { stroke: '#126b36' });
       });
     }
 
@@ -3099,7 +3146,11 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
 
     // 살금이를 가리면 흐리게
     function fade(x0, x1, yf, reach) {
-      return !fp && p.y > yf && p.y < yf + reach && p.x > x0 - 0.6 && p.x < x1 + 0.6 ? 0.35 : 1;
+      if (fp || !c.c) return 1;
+      var t = (p.y - yf) / c.c;                       // 살금이에서 카메라 쪽으로 가다가 만나는 곳
+      if (t <= 0 || t >= reach) return 1;
+      var x = p.x - c.s * t;
+      return x > x0 - 0.6 && x < x1 + 0.6 ? 0.35 : 1;
     }
     function sign(str, x, y, z, bg, fg, alpha, sub) {
       var q = P(x, y, z);
@@ -3160,12 +3211,15 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
           var dd = depth(o.x, o.y);
           if (dd < 0.6) return;
           hide = dd < 3 ? Math.max(0.2, (dd - 0.6) / 2.4) : null;
+        } else if (c.turned) {                            // 살금이를 가리는 나무는 흐리게
+          var gap = depth(p.x, p.y) - depth(o.x, o.y);
+          hide = gap > 0 && gap < 3 && Math.abs(side(o.x, o.y) - side(p.x, p.y)) < 1.2 ? 0.4 : null;
         } else hide = p.y > o.y && p.y < o.y + 3 && Math.abs(p.x - o.x) < 1.2 ? 0.4 : null;
         if (!o.z) shadow(o.x, o.y, o.s * 0.28);
         billboard(o.ch, o.x, o.y, o.s, o.z ? o.z + Math.sin(time * 1.5 + o.y) * 0.15 : -o.s * 0.04, false, 0, hide);
       }, o.s / 2);
     }
-    var yDecor = fp ? yTop : v.camY + (w > h ? 52 : 44);
+    var yDecor = free ? yTop : v.camY + (w > h ? 52 : 44);
     for (i = lo; i < decor.length && decor[i].y < yDecor; i++) addDecor(decor[i]);
 
     // ===== 울타리 · 문 =====
@@ -3178,7 +3232,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     function post(x, y) { add(x, y, function () { box(x - 0.09, x + 0.09, y - 0.09, y + 0.09, 0, 0.75, '#8b5a2b', '#b98a52', '#6b431f'); }, 0.3); }
     function fence(y, skip0, skip1, gap) {
       if (!seeY(y, 60)) return;
-      if (!fp) { var a = P(0, y, 0); if (!a || a.y < horizon || a.y > h + 80) return; }
+      if (!free) { var a = P(0, y, 0); if (!a || a.y < horizon || a.y > h + 80) return; }
       var spans = skip0 == null ? [[0, E.W]] : [[0, skip0], [skip1, E.W]];
       spans.forEach(function (s2) {
         for (var a0 = s2[0]; a0 < s2[1] - 0.05; a0 += gap) rail(y, a0, Math.min(s2[1], a0 + gap));
@@ -3299,13 +3353,13 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     }
     if (baseNear) {
       // 살금이네 오두막(마당 왼쪽 바깥)
-      add(-2.8, fp ? 12.75 : 11, function () {
+      add(-2.8, free ? 12.75 : 11, function () {
         var x0 = -4.6, x1 = -1.0, mx = (x0 + x1) / 2, a = 11, b = 14.5;
         box(x0, x1, a, b, 0, 2, '#e8b778', '#e8b778', '#c99659');
         var gF = [[x0, a, 2], [mx, a, 3.5], [x1, a, 2]], gB = [[x0, b, 2], [mx, b, 3.5], [x1, b, 2]];
         var rR = [[x1 + 0.3, a - 0.2, 1.9], [mx, a - 0.2, 3.6], [mx, b + 0.2, 3.6], [x1 + 0.3, b + 0.2, 1.9]];
         var rL = [[x0 - 0.3, a - 0.2, 1.9], [mx, a - 0.2, 3.6], [mx, b + 0.2, 3.6], [x0 - 0.3, b + 0.2, 1.9]];
-        if (!fp) { quad(gF, '#e8b778'); quad(rR, '#b8433b'); quad(rL, '#d9564c'); }
+        if (!free) { quad(gF, '#e8b778'); quad(rR, '#b8433b'); quad(rL, '#d9564c'); }
         else {
           if (c.x > mx) { quad(rL, '#d9564c'); quad(rR, '#b8433b'); } else { quad(rR, '#b8433b'); quad(rL, '#d9564c'); }
           if (c.y < a) quad(gF, '#e8b778');
@@ -3493,7 +3547,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     // ===== 살금이(3인칭) =====
     if (!fp) {
       add(p.x, p.y, function () {
-        var q = raccoon(p.x, p.y, { z: p.fly ? E.flyHeight(p.fly) : E.jumpHeight(p), jump: !p.fly, run: p.moving || st.onTread, tread: st.onTread, face: p.facing, egg: p.carry && p.carry.egg });
+        var q = raccoon(p.x, p.y, { z: p.fly ? E.flyHeight(p.fly) : E.jumpHeight(p), jump: !p.fly, run: p.moving || st.onTread, tread: st.onTread, face: c.c < -0.3 ? -p.facing : p.facing, egg: p.carry && p.carry.egg });
         if (!q) return;
         var T = q.s;
         late.push(function () {
@@ -3630,6 +3684,11 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     }
 
     // ===== 서 있는 것들: 먼 것부터 =====
+    if (c.turned) {                        // 돌려 본 3인칭: 먼 땅은 옅은 안개
+      var hzTo = hz + Math.max(30, (h - hz) * 0.3), haze = ctx.createLinearGradient(0, hz, 0, hzTo), fc = 'rgba(' + (fogCol[0] | 0) + ',' + (fogCol[1] | 0) + ',' + (fogCol[2] | 0);
+      haze.addColorStop(0, fc + ',0.95)'); haze.addColorStop(1, fc + ',0)');
+      ctx.fillStyle = haze; ctx.fillRect(0, hz, w, hzTo - hz);
+    }
     items.sort(function (a, b) { return b.k - a.k; });
     for (i = 0; i < items.length; i++) items[i].fn();
 
@@ -3713,7 +3772,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       if (gq && gq.x >= 0 && gq.x <= w && gq.y <= h && gq.y >= horizon + 4) return;
       var T0 = Math.max(30, v.T);
       var ix, iy;
-      if (fp) {
+      if (free) {
         ix = side(tx, ty) < 0 ? T0 : w - T0;
         iy = fixedY || h * 0.5;
       } else {
@@ -3729,12 +3788,12 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     if (chaseK >= 0) {
       var cg2 = st.zones[chaseK].guard;
       // 1인칭에서 뒤에 있는 것은 뒤 거울이 보여 줘요
-      if (!fp || depth(cg2.x, cg2.y) >= 0) badge(E.ZONES[chaseK].guard.emoji, P(cg2.x, cg2.y, 1), cg2.x, cg2.y, 'rgba(215,38,61,0.9)', '#7a0f1f', cg2.face * c.c > 0);
+      if (!free || depth(cg2.x, cg2.y) >= 0) badge(E.ZONES[chaseK].guard.emoji, P(cg2.x, cg2.y, 1), cg2.x, cg2.y, 'rgba(215,38,61,0.9)', '#7a0f1f', cg2.face * c.c > 0);
     }
     frs.forEach(function (fr, fi) { badge('👫', P(fr.x, fr.y, 1), fr.x, fr.y, FR_COLORS[fi][3], FR_COLORS[fi][4], false, h * (0.62 - fi * 0.11)); });
     if (cp && Cp) {
       if (cp.phase === 'ready' || cp.phase === 'drop') badge('🥚', P(cp.x, cp.y, 1), cp.x, cp.y, 'rgba(214,146,0,0.92)', '#6b4a00', false, h * 0.38);
-      if (cp.phase === 'carry' && cp.guard.state === 'chase' && (!fp || depth(cp.guard.x, cp.guard.y) >= 0)) badge(Cp.GUARD.emoji, P(cp.guard.x, cp.guard.y, 1), cp.guard.x, cp.guard.y, 'rgba(215,38,61,0.9)', '#7a0f1f', false, h * 0.5);
+      if (cp.phase === 'carry' && cp.guard.state === 'chase' && (!free || depth(cp.guard.x, cp.guard.y) >= 0)) badge(Cp.GUARD.emoji, P(cp.guard.x, cp.guard.y, 1), cp.guard.x, cp.guard.y, 'rgba(215,38,61,0.9)', '#7a0f1f', false, h * 0.5);
     }
 
     // ===== ⚡대시: 속도선 =====
@@ -4568,13 +4627,17 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
   // ---------- 조작: 화면 누르고 밀기(조이스틱) ----------
   var stickEl = $('#stick'), knobEl = $('#stick .knob');
   var joy = { id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, two: false };
-  var look = { id: null, x: 0, sx: 0, sy: 0, t0: 0, moved: false };   // 1인칭: 오른손으로 둘러보기
+  var look = { id: null, x: 0, sx: 0, sy: 0, t0: 0, moved: false };   // 다른 손: 화면 돌려 보기
+  // 움직이는 쪽 화면인가요? 보통은 왼쪽 절반, 「손 바꾸기」를 하면 오른쪽 절반
+  function handsSwapped() { return !!(profile && profile.swap); }
+  function moveSide(x) { return handsSwapped() ? x > window.innerWidth / 2 : x <= window.innerWidth / 2; }
+  function applyHands() { document.body.classList.toggle('swap', handsSwapped()); joyReset(); look.id = null; }
   var JOY_R = 56, PAD_GRAB = 104, LOOK_SPEED = 0.009;
   canvas.addEventListener('pointerdown', function (e) {
     U.unlock();
     if (mode !== 'play' || modalOpen) return;
-    // 1인칭: 화면 오른쪽 절반을 밀면 둘러봐요(왼손은 걷기)
-    if (view.mode === 1 && e.clientX > window.innerWidth / 2) {
+    // 한 손은 걷기, 다른 손은 화면을 밀어 돌려 봐요(톡 누르면 펫 · 가게 살펴보기)
+    if (!moveSide(e.clientX)) {
       if (look.id !== null) return;
       look.id = e.pointerId; look.x = look.sx = e.clientX; look.sy = e.clientY; look.t0 = performance.now(); look.moved = false;
       if (joy.id !== null) joy.two = true;
@@ -4582,11 +4645,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       e.preventDefault();
       return;
     }
-    if (joy.id !== null) {
-      // 오른손이 먼저 화면에 닿아 있어도 왼손이 조이스틱을 가져와요
-      if (joy.pad || joy.tx <= window.innerWidth / 2 || e.clientX > window.innerWidth / 2) return;
-      joyReset();
-    }
+    if (joy.id !== null) return;
     var r = stickEl.getBoundingClientRect();           // 쉬고 있을 때의 조이스틱 자리
     var hx = r.left + r.width / 2, hy = r.top + r.height / 2;
     joy.pad = !stickEl.hidden && Math.hypot(e.clientX - hx, e.clientY - hy) <= PAD_GRAB;
@@ -4619,7 +4678,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       var dx = e.clientX - look.x;
       look.x = e.clientX;
       if (Math.hypot(e.clientX - look.sx, e.clientY - look.sy) > 12) look.moved = true;
-      if (!modalOpen && view.mode === 1) { view.yaw = E.angleDiff(0, view.yaw + dx * LOOK_SPEED); view.autoYaw = null; }
+      if (!modalOpen) { view.yaw = E.angleDiff(0, view.yaw + dx * LOOK_SPEED); view.autoYaw = null; }
       return;
     }
     if (e.pointerId === joy.id) moveStick(e.clientX, e.clientY);
@@ -4787,6 +4846,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
           actLockUntil = performance.now() + 700;
           fx(p.x, p.y + 1.6, '🥚 슝!', '#fff');
           if (view.mode === 1) view.autoYaw = Math.PI;   // 1인칭: 저절로 집 쪽으로 돌아봐요
+          else if (view.yaw) view.autoYaw = 0;           // 3인칭: 돌려 둔 화면은 정면으로(⬇가 집 쪽)
           toast('🥚 알을 주웠어요! ' + eggLabel(e.egg) + (view.mode === 1 ? ' 🏠 집 쪽으로 앞으로 달려요!' : ' ⬇ 집으로 달려요!'));
           if (learn.en()) learn.say(eggWords(e.egg));
           sparks(p.x, p.y, 1.4, 7, ['#fff', E.RARITIES[e.egg.rarity].color]);
@@ -5047,7 +5107,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
   // ---------- 놀이 방법 ----------
   var HELP_HTML =
     '<h2>🥚 이렇게 놀아요</h2><ol class="help">' +
-    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>왼손</b>은 왼쪽 아래 동그라미(화면 다른 곳을 눌러도 돼요), <b>오른손</b>은 ⚡대시 · 🦘점프 단추예요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
+    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>왼손</b>은 걷기 — 왼쪽 아래 동그라미(왼쪽 화면 아무 데나 눌러도 돼요). <b>오른손</b>은 <b>화면을 좌우로 밀어 돌려 보기</b>와 ⚡대시 · 🦘점프 단추예요. ⏸에서 <b>손 바꾸기</b>를 할 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
     '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 잠깐 빨라져요(다시 차면 또 써요). 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
     '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 오른쪽 아래 <b>🥚 알 줍기</b>(스페이스)를 눌러요.</div></li>' +
     '<li><span>💤</span><div><b>엄마 동물이 잘 때 주워요</b><br>자고 있으면 깨기 전에 도망칠 시간이 있어요. <b>👀 눈을 뜨고 있을 때</b> 주우면 바로 쫓아와요!</div></li>' +
@@ -5057,7 +5117,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     '<li><span>🏪</span><div><b>가게에서 더 좋게 만들어요</b><br>달리기 기계 · 펫 자리 · 행운 · 빨리 부화. 🎁 선물 상자도 4분마다 열어요.</div></li>' +
     '<li><span>🌙</span><div><b>낮 5분이 지나면 밤이 돼요</b><br>밤 5분이 지나 <b>☀️ 아침</b>이 되면 둥지의 알이 모두 새 알로 바뀌어요. 밤이 시작되면 12초 동안 집 문이 잠겨요.</div></li>' +
     '<li><span>🌪️</span><div><b>엄마 동물에게 맞으면</b><br>빙글빙글 돌며 아주 멀리 날아가요. 알은 둥지로 돌아가요.</div></li>' +
-    '<li><span>👁️</span><div><b>1인칭 · 3인칭으로 바꿔 봐요</b><br>오른쪽 위 단추(V)를 눌러요. 1인칭은 <b>오른손으로 화면 오른쪽을 밀어 둘러봐요</b>. 왼손만 쓰면 ⬆ 걷기 · ⬅➡ 돌기 · ⬇ 뒤로예요. 알을 주우면 저절로 집 쪽을 보고, 쫓길 때는 <b>뒤 거울</b>이 나와요.</div></li>' +
+    '<li><span>👁️</span><div><b>1인칭 · 3인칭으로 바꿔 봐요</b><br>오른쪽 위 단추(V)를 눌러요. 둘 다 <b>걷지 않는 손으로 화면을 밀면 둘러봐요</b>(3인칭은 <b>🧭 정면</b>으로 되돌려요). 1인칭에서 한 손만 쓰면 ⬆ 걷기 · ⬅➡ 돌기 · ⬇ 뒤로예요. 알을 주우면 저절로 집 쪽을 보고, 쫓길 때는 <b>뒤 거울</b>이 나와요.</div></li>' +
     '<li><span>👫</span><div><b>2~4명이 같이 해요</b><br>한 기기에서 <b>👫 같이 → 방 만들기</b>(방 이름 · 비밀번호 4자리), 다른 기기에서 <b>🔍 방 찾기</b> → 방 이름을 누르고 비밀번호를 넣어요. <b>🏡 우리 집 번호</b>는 처음 한 번만 똑같이 정해요. 알 · 동전 · 펫은 각자 것이에요.</div></li>' +
     '<li><span>🥚</span><div><b>같이 알은 함께 들어요</b><br>연결하면 <b>👫 같이 알</b>이 나타나요. 둘 이상 가까이 가면 「영차!」 — 떨어지지 말고 집까지 가면 <b>든 친구 모두</b> 짝꿍 알과 동전을 받아요. 🐗 멧돼지 아저씨가 덮칠 때 점프!</div></li>' +
     '<li><span>🎁</span><div><b>친구에게 선물해요</b><br>연결한 뒤 <b>👫 → 🎁 선물하기</b>에서 알 · 펫 · 동전을 보내요. 알을 들고 친구 옆에 가면 <b>🎁 알 주기</b> 단추도 나와요. 달리기 기계에 같이 서면 속도가 2배!</div></li>' +
@@ -5069,11 +5129,25 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
   }
 
   // ---------- 멈춤 ----------
+  function handsHtml() {
+    var sw = handsSwapped();
+    return '<p class="hands-title">🕹️ 움직이는 손</p><div class="hands">' +
+      '<button type="button" data-hands="0" class="' + (sw ? '' : 'on') + '">👈 왼손<small>보통</small></button>' +
+      '<button type="button" data-hands="1" class="' + (sw ? 'on' : '') + '">오른손 👉<small>손 바꾸기</small></button></div>';
+  }
+  panel.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hands]');
+    if (!b || !profile) return;
+    profile.swap = b.getAttribute('data-hands') === '1';
+    writeStore(); applyHands(); U.sfx.click();
+    var all = panel.querySelectorAll('[data-hands]');
+    for (var i = 0; i < all.length; i++) all[i].className = all[i] === b ? 'on' : '';
+  });
   function openPause() {
     if (mode !== 'play' || modalOpen) return;
     save();
     openModal('<h2>⏸ 잠깐 멈췄어요</h2><p class="muted">' + U.esc(profile ? profile.name : '') + '의 놀이는 저절로 저장돼요.</p>' + leftNoteHtml() +
-      learn.settingsHtml() +
+      handsHtml() + learn.settingsHtml() +
       '<div class="col"><button data-close>▶ 계속하기</button>' +
       '<button class="secondary" id="helpBtn2">📖 놀이 방법</button>' +
       '<button class="secondary" id="exportBtn">📤 기록 옮기기</button>' +
@@ -5286,6 +5360,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     hudEl.hidden = false;
     view.friends = [];
     setViewMode(pr.view === 1 ? 1 : 3, false);
+    applyHands();
     save();
     if (first) openHelp(true);
     else if (r.away >= 60 && (r.earned >= 1 || r.hatched.length)) {
@@ -5300,6 +5375,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     save();
     stopNet();
     learn.hideCard();
+    view.yaw = 0; view.autoYaw = null; document.body.classList.remove('swap');
     mode = 'title';
     st = null; profile = null;
     hudEl.hidden = true;
@@ -5633,7 +5709,9 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
       if (lastHud.gb !== '100%') { lastHud.gb = '100%'; hudGoalBar.style.width = '100%'; }
     }
     // 1인칭: 집이 어느 쪽인지
-    if (view.mode === 1 && !p.fly) {
+    var turned = view.mode === 3 && Math.abs(view.yaw) > 0.3;
+    if (frontBtn.hidden === (view.mode === 3 && Math.abs(view.yaw) > 0.15)) frontBtn.hidden = !frontBtn.hidden;
+    if ((view.mode === 1 || turned) && !p.fly) {
       if (compassEl.hidden) compassEl.hidden = false;
       var rel = Math.round(E.angleDiff(view.yaw, Math.PI) * 20) / 20;
       if (lastHud.ca !== rel) { lastHud.ca = rel; compassArrow.style.transform = 'rotate(' + rel + 'rad)'; }
@@ -5655,8 +5733,8 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     if (ci) {
       var z = E.ZONES[ci.k];
       var msg = ci.state === 'alert'
-        ? '❗ ' + z.guard.emoji + ' ' + U.josa(z.guard.name, '이', '가') + ' 깨고 있어요! 얼른 ' + (view.mode === 1 ? '집 쪽으로!' : '아래로!')
-        : z.guard.emoji + ' ' + U.josa(z.guard.name, '이', '가') + ' 쫓아와요! ' + (view.mode === 1 ? '초록' : '⬇') + ' 안전선까지 <b>' + ci.left + '</b>칸';
+        ? '❗ ' + z.guard.emoji + ' ' + U.josa(z.guard.name, '이', '가') + ' 깨고 있어요! 얼른 ' + (view.mode === 1 || Math.abs(view.yaw) > 0.3 ? '집 쪽으로!' : '아래로!')
+        : z.guard.emoji + ' ' + U.josa(z.guard.name, '이', '가') + ' 쫓아와요! ' + (view.mode === 1 || Math.abs(view.yaw) > 0.3 ? '초록' : '⬇') + ' 안전선까지 <b>' + ci.left + '</b>칸';
       setText(chaseEl, 'ch', msg);
       if (chaseEl.hidden) chaseEl.hidden = false;
     } else if (!chaseEl.hidden) chaseEl.hidden = true;
@@ -5671,7 +5749,7 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
   var switchEl = $('#viewSwitch');
   function setViewMode(m, remember) {
     view.mode = m === 1 ? 1 : 3;
-    view.yaw = st && st.player.carry ? Math.PI : 0;
+    view.yaw = view.mode === 1 && st && st.player.carry ? Math.PI : 0;
     view.autoYaw = null;
     if (st) snapCamera(st);
     var bs = switchEl.querySelectorAll('button');
@@ -5685,6 +5763,8 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     b.blur();
     setViewMode(+b.getAttribute('data-view'), true);
   });
+  var frontBtn = $('#frontBtn');
+  frontBtn.addEventListener('click', function () { U.unlock(); U.sfx.click(); frontBtn.blur(); view.autoYaw = view.mode === 1 ? Math.PI : 0; });
 
   // 쫓길 때 1인칭에서만 보이는 뒤 거울
   var mirrorBox = $('#mirrorBox'), mirrorCv = $('#mirror'), mirrorCtx = mirrorCv.getContext('2d');
@@ -6321,12 +6401,12 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
     if (mode === 'play' && st) {
       if (!modalOpen) {
         var input = forced || inputVec();
+        if (view.mode === 1 && !forced && Math.abs(input.mx) > 0.2) view.autoYaw = null;
+        if (view.autoYaw != null) {
+          view.yaw = E.turnToward(view.yaw, view.autoYaw, 6 * dt);
+          if (view.yaw === view.autoYaw) view.autoYaw = null;
+        }
         if (view.mode === 1 && !forced) {
-          if (Math.abs(input.mx) > 0.2) view.autoYaw = null;
-          if (view.autoYaw != null) {
-            view.yaw = E.turnToward(view.yaw, view.autoYaw, 6 * dt);
-            if (view.yaw === view.autoYaw) view.autoYaw = null;
-          }
           if (joy.two || look.id !== null) {           // 두 손: 왼손은 걷기(옆걸음까지), 오른손은 둘러보기
             var sn = Math.sin(view.yaw), cs = Math.cos(view.yaw);
             input = { mx: sn * input.my + cs * input.mx, my: cs * input.my - sn * input.mx };
@@ -6334,6 +6414,9 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
             input = E.firstPersonInput(view.yaw, input.mx, input.my, dt);
             view.yaw = input.heading;
           }
+        } else if (view.mode === 3 && view.yaw && !forced) {     // 3인칭: 화면에서 보이는 앞쪽이 「위」
+          var sn3 = Math.sin(view.yaw), cs3 = Math.cos(view.yaw);
+          input = { mx: sn3 * input.my + cs3 * input.mx, my: cs3 * input.my - sn3 * input.mx };
         }
         var ev = E.update(st, dt, input);
         if (ev.length) handleEvents(ev);
