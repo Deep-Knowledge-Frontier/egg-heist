@@ -82,7 +82,7 @@ canvas#world { position: fixed; inset: 0; display: block; touch-action: none; }
   max-width: min(92vw, 620px); text-align: center;
   border-radius: 18px; padding: 8px 16px; font-size: 19px; font-weight: 800; line-height: 1.35;
 }
-#hint { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); width: max-content; max-width: min(calc(100vw - 480px), 560px); font-size: 17px; }
+#hint { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); width: max-content; max-width: min(calc(100vw - 600px), 560px); font-size: 17px; }
 #chase { background: #d7263d; color: #fff; border: 3px solid #7a0f1f; animation: pulse 0.6s infinite alternate; box-shadow: 0 4px 0 rgba(0,0,0,0.3); }
 #chase b { font-size: 24px; }
 #hint { background: rgba(255, 250, 238, 0.92); border: 3px solid #5a3418; color: #3b2a14; }
@@ -126,8 +126,6 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 /* ---------- 행동 단추 ---------- */
 .act {
   position: fixed; z-index: 6;
-  right: calc(env(safe-area-inset-right, 0px) + 22px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 144px);
   width: 118px; height: 118px; border-radius: 50%;
   border: 5px solid #5a3418; background: #ffd166;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -148,15 +146,19 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 .act.pet { background: #bde0fe; }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-5px); } }
 
-/* 왼손 조이스틱: 평소에는 왼쪽 아래에 옅게 있고, 누르면 진해져요 */
-#stick {
-  position: fixed; z-index: 4; width: 128px; height: 128px; margin: 0 0 -64px -64px; pointer-events: none;
-  left: calc(env(safe-area-inset-left, 0px) + 94px); bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
+/* 조이스틱 두 개: 평소에는 아래 모서리에 옅게 있고, 누르면 진해져요 */
+#stick, #lookStick {
+  position: fixed; z-index: 4; width: var(--stick); height: var(--stick); pointer-events: none;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--stick-up));
   border-radius: 50%; background: rgba(40,28,12,0.22); border: 4px solid rgba(255,255,255,0.75); opacity: 0.7;
 }
-#stick.on { opacity: 1; background: rgba(40,28,12,0.3); }
-#stick::before { content: '▲\A◀      ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,0.85); font-size: 17px; line-height: 2.2; }
-#stick .knob {
+#lookStick { background: rgba(31,111,168,0.3); border-color: #bfe9ff; opacity: 0.8; }
+#stick[hidden], #lookStick[hidden] { display: none; }
+#stick.on, #lookStick.on { opacity: 1; background: rgba(40,28,12,0.3); }
+#lookStick.on { background: rgba(31,111,168,0.45); }
+#stick::before, #lookStick::before { content: '▲\A◀      ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,0.85); font-size: 17px; line-height: 2.2; }
+#lookStick::before { content: '👀\A◀      ▶\A화면'; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+#stick .knob, #lookStick .knob {
   position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
   background: rgba(255,255,255,0.75); border: 3px solid rgba(90,52,24,0.6);
   transform: translate(-50%, -50%);
@@ -172,8 +174,8 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 .skill .lb { font-size: 14px; font-weight: 900; position: relative; z-index: 1; }
 .skill::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(30,20,10,0.55) calc(var(--cd) * 360deg), transparent 0); }
 .skill:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
-.skill.dash { background: #8ee8ff; width: 90px; height: 90px; right: calc(env(safe-area-inset-right, 0px) + 134px); bottom: calc(env(safe-area-inset-bottom, 0px) + 34px); }
-.skill.jump { background: #b9f27c; width: 102px; height: 102px; right: calc(env(safe-area-inset-right, 0px) + 18px); bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+.skill.dash { background: #8ee8ff; width: 90px; height: 90px; }
+.skill.jump { background: #b9f27c; width: 102px; height: 102px; }
 .skill.cool .ic, .skill.cool .lb { opacity: 0.75; }
 .skill.off { filter: grayscale(1); opacity: 0.6; }
 .skill.now { animation: nowPulse 0.35s infinite alternate; }
@@ -364,7 +366,7 @@ ol.help b { font-size: 17px; }
 
 /* 친구 옆에서 알 주기 · 선물 받을 친구 고르기 */
 #giveBtn {
-  position: fixed; z-index: 6; right: calc(env(safe-area-inset-right, 0px) + 18px); bottom: calc(env(safe-area-inset-bottom, 0px) + 276px);
+  position: fixed; z-index: 6;
   max-width: 220px; word-break: keep-all; line-height: 1.3; min-height: 56px; border: 4px solid #5a3418; border-radius: 18px; background: #9bf6a0; font-size: 16px; font-weight: 900; padding: 6px 14px;
   box-shadow: 0 5px 0 rgba(0,0,0,0.3); touch-action: none;
 }
@@ -385,16 +387,15 @@ ol.help b { font-size: 17px; }
   #friendBtn { border-width: 2px; }
   #mirrorBox { top: calc(env(safe-area-inset-top, 0px) + 262px); max-width: 56vw; }
   #mirror { height: 100px; }
-  #hint { font-size: 14px; width: auto; max-width: calc(100vw - 148px); left: 10px; bottom: calc(env(safe-area-inset-bottom, 0px) + 172px); transform: none; text-align: left; padding: 6px 10px; }
-  #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 250px); }
-  .act { width: 100px; height: 100px; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 122px); }
+  #hint { font-size: 14px; width: auto; max-width: calc(100vw - 100px); left: 8px; top: calc(env(safe-area-inset-top, 0px) + 272px); bottom: auto; transform: none; text-align: left; padding: 6px 10px; }
+  #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 272px); }
+  .act { width: 96px; height: 96px; }
   .act .ic { font-size: 38px; }
-  #stick { width: 116px; height: 116px; margin: 0 0 -58px -58px; left: calc(env(safe-area-inset-left, 0px) + 76px); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); }
-  .skill.dash { width: 76px; height: 76px; right: 108px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
-  .skill.jump { width: 88px; height: 88px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
+  .skill.dash { width: 72px; height: 72px; }
+  .skill.jump { width: 84px; height: 84px; }
   .skill .ic { font-size: 28px; }
-  #giveBtn { right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 232px); font-size: 14px; min-height: 48px; max-width: 178px; }
-  body:has(#giveBtn:not([hidden])) #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 300px); }
+  #giveBtn { font-size: 14px; min-height: 48px; max-width: 178px; }
+  body:has(#giveBtn:not([hidden])) #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 326px); }
   .dex-cell .e { font-size: 28px; }
   .dex-cell .n { font-size: 11px; }
 }
@@ -407,17 +408,16 @@ ol.help b { font-size: 17px; }
   #viewSwitch button, #friendBtn { font-size: 13px; min-height: 38px; padding: 0 8px; }
   #mirrorBox { top: calc(env(safe-area-inset-top, 0px) + 104px); width: 220px; }
   #mirror { height: 82px; }
-  #hint { font-size: 13px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 390px); text-align: center; }
+  #hint { font-size: 13px; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 464px); text-align: center; }
   #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 56px); }
   .toast { font-size: 15px; padding: 6px 12px; }
-  .act { right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); width: 88px; height: 88px; }
+  .act { width: 86px; height: 86px; }
   .act .ic { font-size: 34px; }
-  #stick { width: 112px; height: 112px; margin: 0 0 -56px -56px; left: calc(env(safe-area-inset-left, 0px) + 80px); bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); }
-  .skill.dash { width: 72px; height: 72px; right: calc(env(safe-area-inset-right, 0px) + 104px); bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
-  .skill.jump { width: 82px; height: 82px; right: calc(env(safe-area-inset-right, 0px) + 12px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); }
+  .skill.dash { width: 70px; height: 70px; }
+  .skill.jump { width: 80px; height: 80px; }
   .skill .ic { font-size: 26px; }
   .skill .lb { font-size: 12px; }
-  #giveBtn { right: calc(env(safe-area-inset-right, 0px) + 112px); bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); font-size: 13px; min-height: 44px; max-width: 176px; }
+  #giveBtn { font-size: 13px; min-height: 44px; max-width: 176px; }
 }
 
 /* ===== 영어 단어 ===== */
@@ -548,28 +548,46 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
 .panel .hands button small { font-size: 12px; font-weight: 800; color: #6a5434; }
 .panel .hands button.on { background: #ffe066; }
 
-/* 손 바꾸기: 조이스틱은 오른쪽, 단추는 왼쪽 */
-body.swap #stick { left: auto; right: calc(env(safe-area-inset-right, 0px) + 94px); margin: 0 -64px -64px 0; }
-body.swap .act { right: auto; left: calc(env(safe-area-inset-left, 0px) + 22px); }
-body.swap .skill.dash { right: auto; left: calc(env(safe-area-inset-left, 0px) + 134px); }
-body.swap .skill.jump { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18px); }
-body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18px); }
+/* ===== 조이스틱 두 개 =====
+   보통: 오른쪽 = 걷기(#stick), 왼쪽 = 화면(#lookStick) · 단추는 화면 쪽.
+   「걷는 손 = 왼손」(body.lefty)이면 좌우가 통째로 바뀌어요.
+   --x: 단추 쪽 끝에서 띄운 거리, --y: 아래에서 띄운 거리 */
+body { --stick: 128px; --stick-in: 30px; --stick-up: 40px; }
+.act { --x: 20px; --y: 184px; }
+.skill.dash { --x: 160px; --y: 166px; }
+.skill.jump { --x: 180px; --y: 30px; }
+#giveBtn { --x: 18px; --y: 318px; }
+.act, .skill.dash, .skill.jump, #giveBtn { left: calc(env(safe-area-inset-left, 0px) + var(--x)); right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--y)); }
+#stick { right: calc(env(safe-area-inset-right, 0px) + var(--stick-in)); }
+#lookStick { left: calc(env(safe-area-inset-left, 0px) + var(--stick-in)); }
+body.lefty .act, body.lefty .skill.dash, body.lefty .skill.jump, body.lefty #giveBtn { left: auto; right: calc(env(safe-area-inset-right, 0px) + var(--x)); }
+body.lefty #stick { right: auto; left: calc(env(safe-area-inset-left, 0px) + var(--stick-in)); }
+body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) + var(--stick-in)); }
+
+/* 세로로 든 아이패드: 안내 글은 걷기 동그라미 위에 */
+@media (min-width: 561px) and (max-width: 900px) and (min-height: 481px) {
+  #hint { left: auto; right: 14px; transform: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 196px); max-width: 260px; }
+  body.lefty #hint { right: auto; left: 14px; }
+}
 @media (max-width: 560px) {
   #frontBtn { font-size: 12px; min-height: 40px; padding: 0 8px; }
-  body.swap #stick { right: calc(env(safe-area-inset-right, 0px) + 76px); margin: 0 -58px -58px 0; }
-  body.swap .act { left: 14px; }
-  body.swap .skill.dash { left: 108px; }
-  body.swap .skill.jump { left: 12px; }
-  body.swap #giveBtn { left: 12px; }
-  body.swap #hint { left: auto; right: 10px; text-align: right; }
+  body { --stick: 112px; --stick-in: 14px; --stick-up: 28px; }
+  .act { --x: 12px; --y: 152px; }
+  .skill.dash { --x: calc(50vw - 36px); --y: 30px; }
+  .skill.jump { --x: calc(50vw - 42px); --y: 124px; }
+  #giveBtn { --x: 12px; --y: 266px; }
 }
 @media (max-height: 480px) {
   #frontBtn { font-size: 12px; min-height: 36px; padding: 0 8px; }
-  body.swap #stick { right: calc(env(safe-area-inset-right, 0px) + 80px); margin: 0 -56px -56px 0; }
-  body.swap .act { left: 16px; }
-  body.swap .skill.dash { left: calc(env(safe-area-inset-left, 0px) + 104px); }
-  body.swap .skill.jump { left: calc(env(safe-area-inset-left, 0px) + 12px); }
-  body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 112px); }
+  body { --stick: 108px; --stick-in: 22px; --stick-up: 16px; }
+  .act { --x: 168px; --y: 94px; }
+  .skill.dash { --x: 228px; --y: 10px; }
+  .skill.jump { --x: 140px; --y: 10px; }
+  #hint { left: 308px; transform: none; max-width: calc(100vw - 442px); }
+  body.lefty #hint { left: auto; right: 308px; }
+  #giveBtn { left: auto; right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); }   /* 걷기 동그라미 위 */
+  body.lefty #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 22px); }
+  #wordCard { left: 272px; bottom: 49%; }
 }
 
 </style>
@@ -629,7 +647,8 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   <button id="actBtn" class="act" type="button" hidden><span class="ic">🥚</span><span class="lb">알 줍기</span><span class="en">Pick up</span></button>
   <button id="giveBtn" type="button" hidden></button>
   <div id="stick" hidden><div class="knob"></div></div>
-  <!-- 오른손 단추: 대시 · 점프 -->
+  <div id="lookStick" hidden><div class="knob"></div></div>
+  <!-- 단추: 대시 · 점프 (화면 동그라미 옆) -->
   <button id="dashBtn" class="skill dash" type="button" hidden><span class="ic">⚡</span><span class="lb">대시</span><span class="en">Dash</span></button>
   <button id="jumpBtn" class="skill jump" type="button" hidden><span class="ic">🦘</span><span class="lb">점프</span><span class="en">Jump</span></button>
 
@@ -2125,13 +2144,21 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   function checkAnswer(ask, ans) { return /^\d{6}$/.test(String(ask)) && String(ans) === answer(String(ask)); }
   function reset(L) { L.pin = null; L.until = null; L.from = null; }
 
+  // 비밀번호를 처음 만들 때 푸는 어른 확인 곱셈: 두 자리 × 두 자리(답은 늘 세 자리)
+  function newSum(rand) {
+    var r = rand || Math.random;
+    function pick() { var n = 12 + Math.floor(r() * 18); return n % 10 ? n : n + 1; }   // 12~29, 10의 배수는 빼요
+    var a = pick(), b = pick();
+    return { a: a, b: b, answer: String(a * b) };
+  }
+
   return {
     KEY: KEY, CHOICES: CHOICES, WARN: WARN, PIN_LEN: PIN_LEN, ASK_LEN: ASK_LEN,
     fresh: fresh, parse: parse, stringify: stringify,
     validPin: validPin, hasPin: hasPin, setPin: setPin, checkPin: checkPin,
     limited: limited, grant: grant, unlimit: unlimit, stopNow: stopNow, left: left, locked: locked, warnAt: warnAt,
     fmtLeft: fmtLeft, label: label,
-    newAsk: newAsk, answer: answer, checkAnswer: checkAnswer, reset: reset
+    newAsk: newAsk, answer: answer, checkAnswer: checkAnswer, reset: reset, newSum: newSum
   };
 }));
 
@@ -3886,8 +3913,8 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   <script>
 /* 알 훔치기 대작전 — 같이 하기(아이패드 2~4대)
  *
- * 한쪽이 방을 만들면 6자리 번호가 나오고, 다른 쪽이 그 번호를 넣으면 이어져요. 방을 만든 쪽이 친구를
- * 셋까지 받아서 서로의 놀이 내용을 전해 줘요.
+ * 한쪽이 방 이름을 정해 방을 만들고, 다른 쪽이 같은 이름을 적으면 이어져요(이름을 섞어 만든 6자리 번호를
+ * 주소로 써요). 방을 만든 쪽이 친구를 셋까지 받아서 서로의 놀이 내용을 전해 줘요.
  * 「우리 집 번호」가 같은 기기끼리는 방 목록(방 이름)에서 골라 들어올 수 있어요(아무에게나 보이지 않아요).
  * 방에는 비밀번호 4자리가 있고, 방을 만든 기기가 직접 확인해요(여러 번 틀리면 잠깐 잠가요).
  * 두 기기를 "소개"하는 일만 무료 공개 중계 서버(PeerJS, 0.peerjs.com)와 주소 확인 서버(STUN)가 하고,
@@ -3917,6 +3944,14 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     var h = 2166136261, s = 'egg-family:' + family, i;
     for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
     return PREFIX + 'f-' + h.toString(16) + '-' + slot;
+  }
+  // 방 이름 → 방 주소(6자리). 이름만 알면 어느 기기에서든 찾아가요. 띄어쓰기 · 대소문자가 달라도 같은 방
+  function roomCode(name) {
+    var s = String(name).replace(/\s+/g, '').toLowerCase(), h = 2166136261, i;
+    if (s.normalize) s = s.normalize('NFC');
+    s = 'egg-room:' + s;
+    for (i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return ('00000' + (h % 1000000)).slice(-6);
   }
   // 문 앞에서: 들어와도 되면 '', 아니면 까닭. door = { pass, fails, until }
   function gate(door, pw, now, full) {
@@ -3977,7 +4012,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   }
 
   // on: { status(상태, 방번호), message(받은 것, 보낸이), join(친구), leave(친구) }
-  // 상태: connecting · waiting · connected · lost · noroom · full · blocked · badpw · locked · error
+  // 상태: connecting · waiting · connected · lost · noroom · full · blocked · badpw · locked · taken · error
   // 보낸이: 방을 만든 쪽은 'h', 손님은 'g1' · 'g2' · 'g3'
   function create(on) {
     var s = null;   // 지금 방: { role, code, sock, links, seq, timer, beacon }
@@ -4079,7 +4114,12 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
       else if (m.type === 'ID-TAKEN') {
         if (me.role !== 'host') fail(me, 'error');
         else if (openLinks(me).length) reopen(me);       // 친구가 있는 채로 다시 거는 중이면 잠시 뒤에
-        else host(me.opts);
+        else if (!me.opts.name) host(me.opts);
+        else if ((me.tries = (me.tries || 0) + 1) < 3) {   // 방금 닫은 내 방이 아직 남아 있을 수 있어 조금 뒤에 다시
+          if (me.sock) { me.sock.close(); me.sock = null; }
+          clearTimeout(me.timer);
+          me.timer = setTimeout(function () { if (s === me) start(me); }, 2000);
+        } else fail(me, 'taken');                          // 같은 이름의 방이 열려 있어요
       }
       else if (m.type === 'ERROR' || m.type === 'INVALID-KEY') fail(me, 'error');
       else if (m.type === 'EXPIRE') { if (me.role === 'guest' && !openLinks(me).length) fail(me, 'noroom'); }
@@ -4144,9 +4184,14 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     // opts: { family(우리 집 번호), name(방 이름), password(4자리) }
     function host(opts) {
       close();
-      var me = s = { role: 'host', code: rnd(6), links: {}, seq: 0, opts: opts || {} };
-      me.door = { pass: me.opts.password || '', fails: 0, until: 0 };
+      opts = opts || {};
+      var me = s = { role: 'host', code: opts.name ? roomCode(opts.name) : rnd(6), links: {}, seq: 0, opts: opts };
+      me.door = { pass: opts.password || '', fails: 0, until: 0 };
       say('connecting');
+      start(me);
+    }
+    function start(me) {
+      clearTimeout(me.timer);
       me.timer = setTimeout(function () { if (s === me && (!me.sock || !me.sock.ready())) fail(me, 'error'); }, 15000);
       open(me, PREFIX + me.code, function () {
         clearTimeout(me.timer);
@@ -4236,7 +4281,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     return { host: host, join: join, send: send, sendTo: sendTo, peers: peers, close: close, search: search, setFamily: setFamily };
   }
 
-  root.EggNet = { create: create, supported: supported, MAX_GUESTS: MAX_GUESTS, gate: gate, mask: mask, unmask: unmask };
+  root.EggNet = { create: create, supported: supported, MAX_GUESTS: MAX_GUESTS, roomCode: roomCode, gate: gate, mask: mask, unmask: unmask };
 }(typeof globalThis !== 'undefined' ? globalThis : this));
 
 </script>
@@ -4461,11 +4506,14 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
 
     // ---------- 소리 · 영어 설정(멈춤 창) ----------
     var SETTINGS = [['music', '🎵', '음악'], ['voice', '🗣️', '영어 읽기'], ['cards', '🃏', '단어 카드'], ['english', '🔤', '영어 이름']];
+    var PARENT = { voice: '영어 읽기', cards: '단어 카드', english: '영어 이름' };   // 영어 공부 설정: 끄기는 어른만
+    function toggleText(key) { return on(key) ? '켜짐' + (PARENT[key] ? ' 🔒' : '') : '꺼짐'; }
     function settingsHtml() {
       return '<div class="toggles">' + SETTINGS.map(function (s) {
-        return '<button type="button" data-set="' + s[0] + '" class="' + (on(s[0]) ? 'on' : 'off') + '">' + s[1] + ' ' + s[2] + ' <b>' + (on(s[0]) ? '켜짐' : '꺼짐') + '</b></button>';
-      }).join('') + '</div>';
+        return '<button type="button" data-set="' + s[0] + '" class="' + (on(s[0]) ? 'on' : 'off') + '">' + s[1] + ' ' + s[2] + ' <b>' + toggleText(s[0]) + '</b></button>';
+      }).join('') + '</div><p class="muted small">🔒 영어 설정은 어른만 끌 수 있어요.</p>';
     }
+    function setKey(key, value) { h.store[key] = value; h.writeStore(); apply(); }
     function apply() {
       U.setVoice(on('voice'));
       U.setMusic(on('music'));
@@ -4480,10 +4528,11 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
       U.unlock();
       if (b.hasAttribute('data-set')) {
         var key = b.getAttribute('data-set');
-        h.store[key] = !on(key);
-        h.writeStore(); apply(); U.sfx.click();
+        U.sfx.click();
+        if (PARENT[key] && on(key)) { h.parentOnly(PARENT[key], function () { setKey(key, false); }); return; }
+        setKey(key, !on(key));
         b.className = on(key) ? 'on' : 'off';
-        b.querySelector('b').textContent = on(key) ? '켜짐' : '꺼짐';
+        b.querySelector('b').textContent = toggleText(key);
         return;
       }
       if (b.hasAttribute('data-say')) { hear(b.getAttribute('data-say')); return; }
@@ -4530,6 +4579,8 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     return { profiles: [], lastId: null, muted: false };
   }
   var store = loadStore();
+  // 영어 설정 끄기가 어른 몫이 되기 전에 꺼 둔 것은 한 번 다시 켜요(놀이 기록은 그대로)
+  if (!store.enLock) { delete store.voice; delete store.cards; delete store.english; store.enLock = 1; }
   U.setMuted(!!store.muted);
   function writeStore() { U.storeSet(SAVE_KEY, JSON.stringify(store)); }
 
@@ -4624,81 +4675,70 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   });
   window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; });
 
-  // ---------- 조작: 화면 누르고 밀기(조이스틱) ----------
-  var stickEl = $('#stick'), knobEl = $('#stick .knob');
-  var joy = { id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, two: false };
-  var look = { id: null, x: 0, sx: 0, sy: 0, t0: 0, moved: false };   // 다른 손: 화면 돌려 보기
-  // 움직이는 쪽 화면인가요? 보통은 왼쪽 절반, 「손 바꾸기」를 하면 오른쪽 절반
-  function handsSwapped() { return !!(profile && profile.swap); }
-  function moveSide(x) { return handsSwapped() ? x > window.innerWidth / 2 : x <= window.innerWidth / 2; }
-  function applyHands() { document.body.classList.toggle('swap', handsSwapped()); joyReset(); look.id = null; }
-  var JOY_R = 56, PAD_GRAB = 104, LOOK_SPEED = 0.009;
+  // ---------- 조작: 조이스틱 두 개 ----------
+  // 보통: 오른손 = 걷기(오른쪽 동그라미), 왼손 = 화면 돌리기(왼쪽 동그라미). ⏸에서 걷는 손을 바꿀 수 있어요
+  var stickEl = $('#stick'), lookEl = $('#lookStick');
+  var joy = { el: stickEl, knob: stickEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, two: false };
+  var look = { el: lookEl, knob: lookEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false };
+  var JOY_R = 56, PAD_GRAB = 104, TURN_SPEED = 2.4, TURN_DEAD = 0.15;   // 끝까지 밀면 1초에 약 140도 돌아요
+  function leftWalk() { return !!(profile && profile.hand === 'L'); }
+  function moveSide(x) { return leftWalk() ? x <= window.innerWidth / 2 : x > window.innerWidth / 2; }
+  function applyHands() { document.body.classList.toggle('lefty', leftWalk()); joyReset(); lookReset(); }
+  function grab(s, e) {
+    var r = s.el.getBoundingClientRect();              // 쉬고 있을 때의 조이스틱 자리
+    var hx = r.left + r.width / 2, hy = r.top + r.height / 2;
+    s.pad = !s.el.hidden && Math.hypot(e.clientX - hx, e.clientY - hy) <= PAD_GRAB;
+    s.id = e.pointerId; s.tx = e.clientX; s.ty = e.clientY;
+    s.sx = s.pad ? hx : e.clientX; s.sy = s.pad ? hy : e.clientY;
+    s.mx = s.my = 0; s.t0 = performance.now(); s.moved = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (!s.pad) {                                      // 다른 곳을 누르면 거기가 가운데가 돼요
+      s.el.style.left = s.sx + 'px';
+      s.el.style.top = s.sy + 'px';
+      s.el.style.right = s.el.style.bottom = 'auto';
+      s.el.style.margin = (-s.el.offsetHeight / 2) + 'px 0 0 ' + (-s.el.offsetWidth / 2) + 'px';
+    }
+    s.el.classList.add('on');
+    tilt(s, e.clientX, e.clientY);
+    e.preventDefault();
+  }
+  function tilt(s, x, y) {
+    var dx = x - s.sx, dy = s === look ? 0 : y - s.sy;   // 화면 조이스틱은 좌우만
+    var d = Math.hypot(dx, dy);
+    if (Math.hypot(x - s.tx, y - s.ty) > 12) s.moved = true;
+    var k = d > JOY_R ? JOY_R / d : 1;
+    var kx = dx * k, ky = dy * k;
+    s.knob.style.transform = 'translate(calc(-50% + ' + kx + 'px), calc(-50% + ' + ky + 'px))';
+    if (s === joy) { var v = E.stickInput(dx, dy, JOY_R); s.mx = v.mx; s.my = v.my; return; }
+    var t = kx / JOY_R, m = Math.abs(t);               // 조금 밀면 천천히, 끝까지 밀면 빨리
+    s.mx = m < TURN_DEAD ? 0 : (t < 0 ? -1 : 1) * Math.pow((m - TURN_DEAD) / (1 - TURN_DEAD), 1.3);
+  }
   canvas.addEventListener('pointerdown', function (e) {
     U.unlock();
     if (mode !== 'play' || modalOpen) return;
-    // 한 손은 걷기, 다른 손은 화면을 밀어 돌려 봐요(톡 누르면 펫 · 가게 살펴보기)
-    if (!moveSide(e.clientX)) {
-      if (look.id !== null) return;
-      look.id = e.pointerId; look.x = look.sx = e.clientX; look.sy = e.clientY; look.t0 = performance.now(); look.moved = false;
-      if (joy.id !== null) joy.two = true;
-      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-      e.preventDefault();
-      return;
-    }
-    if (joy.id !== null) return;
-    var r = stickEl.getBoundingClientRect();           // 쉬고 있을 때의 조이스틱 자리
-    var hx = r.left + r.width / 2, hy = r.top + r.height / 2;
-    joy.pad = !stickEl.hidden && Math.hypot(e.clientX - hx, e.clientY - hy) <= PAD_GRAB;
-    joy.id = e.pointerId; joy.tx = e.clientX; joy.ty = e.clientY;
-    joy.sx = joy.pad ? hx : e.clientX; joy.sy = joy.pad ? hy : e.clientY;
-    joy.mx = joy.my = 0; joy.t0 = performance.now(); joy.moved = false; joy.two = look.id !== null;
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    if (!joy.pad) {                                    // 다른 곳을 누르면 거기가 가운데가 돼요
-      stickEl.style.left = joy.sx + 'px';
-      stickEl.style.top = joy.sy + 'px';
-      stickEl.style.bottom = 'auto';
-      stickEl.style.margin = (-stickEl.offsetHeight / 2) + 'px 0 0 ' + (-stickEl.offsetWidth / 2) + 'px';
-    }
-    stickEl.classList.add('on');
-    moveStick(e.clientX, e.clientY);
-    e.preventDefault();
+    var s = moveSide(e.clientX) ? joy : look;
+    if (s.id !== null) return;
+    grab(s, e);
+    if (joy.id !== null && look.id !== null) joy.two = true;
   });
-  function moveStick(x, y) {
-    var dx = x - joy.sx, dy = y - joy.sy;
-    var d = Math.hypot(dx, dy);
-    if (Math.hypot(x - joy.tx, y - joy.ty) > 12) joy.moved = true;
-    var k = d > JOY_R ? JOY_R / d : 1;
-    var kx = dx * k, ky = dy * k;
-    knobEl.style.transform = 'translate(calc(-50% + ' + kx + 'px), calc(-50% + ' + ky + 'px))';
-    var v = E.stickInput(dx, dy, JOY_R);
-    joy.mx = v.mx; joy.my = v.my;
-  }
   canvas.addEventListener('pointermove', function (e) {
-    if (e.pointerId === look.id) {
-      var dx = e.clientX - look.x;
-      look.x = e.clientX;
-      if (Math.hypot(e.clientX - look.sx, e.clientY - look.sy) > 12) look.moved = true;
-      if (!modalOpen) { view.yaw = E.angleDiff(0, view.yaw + dx * LOOK_SPEED); view.autoYaw = null; }
-      return;
-    }
-    if (e.pointerId === joy.id) moveStick(e.clientX, e.clientY);
+    if (e.pointerId === look.id) tilt(look, e.clientX, e.clientY);
+    else if (e.pointerId === joy.id) tilt(joy, e.clientX, e.clientY);
   });
-  function joyReset() {
-    joy.id = null; joy.mx = joy.my = 0; joy.two = false;
-    stickEl.classList.remove('on');
-    stickEl.style.left = stickEl.style.top = stickEl.style.bottom = stickEl.style.margin = '';
-    knobEl.style.transform = 'translate(-50%,-50%)';
+  function stickReset(s) {
+    s.id = null; s.mx = s.my = 0;
+    s.el.classList.remove('on');
+    var css = s.el.style;
+    css.left = css.top = css.right = css.bottom = css.margin = '';
+    s.knob.style.transform = 'translate(-50%,-50%)';
   }
+  function joyReset() { stickReset(joy); joy.two = false; }
+  function lookReset() { stickReset(look); }
   function pointerEnd(e) {
-    var now = performance.now();
-    if (e.pointerId === look.id) {
-      look.id = null;
-      if (!look.moved && now - look.t0 < 400) onTap(e.clientX, e.clientY);
-      return;
-    }
-    if (e.pointerId !== joy.id) return;
-    var quick = !joy.pad && !joy.moved && now - joy.t0 < 400;
-    joyReset();
+    var s = e.pointerId === look.id ? look : e.pointerId === joy.id ? joy : null;
+    if (!s) return;
+    var quick = !s.pad && !s.moved && performance.now() - s.t0 < 400;   // 톡 누르면 펫 · 가게 살펴보기
+    if (s === joy) joyReset(); else lookReset();
     if (quick) onTap(e.clientX, e.clientY);
   }
   canvas.addEventListener('pointerup', pointerEnd);
@@ -4973,7 +5013,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     modal.hidden = false;
     modalOpen = true;
     onModalClose = opts.onClose || null;
-    joyReset(); look.id = null; stickEl.hidden = true;
+    joyReset(); lookReset(); stickEl.hidden = lookEl.hidden = true;
     keys.left = keys.right = keys.up = keys.down = false;
     panel.scrollTop = 0;
   }
@@ -5090,7 +5130,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   var L2 = window.EggLearn;
   var learn = window.EggLearnUI({
     st: function () { return st; }, profile: function () { return profile; }, store: store, view: view,
-    writeStore: writeStore, save: save, openModal: openModal, modalOpen: function () { return modalOpen; }, toast: toast
+    writeStore: writeStore, save: save, openModal: openModal, modalOpen: function () { return modalOpen; }, toast: toast, parentOnly: parentOnly
   });
   function openDex() { learn.open('pets'); }
 
@@ -5107,9 +5147,9 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   // ---------- 놀이 방법 ----------
   var HELP_HTML =
     '<h2>🥚 이렇게 놀아요</h2><ol class="help">' +
-    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>왼손</b>은 걷기 — 왼쪽 아래 동그라미(왼쪽 화면 아무 데나 눌러도 돼요). <b>오른손</b>은 <b>화면을 좌우로 밀어 돌려 보기</b>와 ⚡대시 · 🦘점프 단추예요. ⏸에서 <b>손 바꾸기</b>를 할 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
+    '<li><span>🕹️</span><div><b>동그라미 두 개로 움직여요</b><br><b>오른손</b> 동그라미는 <b>걷기</b>, <b>왼손</b> 동그라미는 <b>화면 돌리기</b>(좌우로 밀기)예요. 화면의 다른 곳을 눌러 밀어도 돼요. ⚡대시 · 🦘점프는 화면 동그라미 옆에 있어요. ⏸에서 <b>걷는 손</b>을 바꿀 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
     '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 잠깐 빨라져요(다시 차면 또 써요). 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
-    '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 오른쪽 아래 <b>🥚 알 줍기</b>(스페이스)를 눌러요.</div></li>' +
+    '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 <b>🥚 알 줍기</b> 단추(스페이스)를 눌러요.</div></li>' +
     '<li><span>💤</span><div><b>엄마 동물이 잘 때 주워요</b><br>자고 있으면 깨기 전에 도망칠 시간이 있어요. <b>👀 눈을 뜨고 있을 때</b> 주우면 바로 쫓아와요!</div></li>' +
     '<li><span>⬇</span><div><b>초록 안전선까지 도망쳐요</b><br>거기까지 오면 엄마 동물이 포기해요. 큰 알 · 왕 알은 무거워서 느려져요.</div></li>' +
     '<li><span>🪺</span><div><b>집 마당에 들어오면 알이 펫 자리에 놓여요</b><br>조금 기다리면 펫이 태어나서 1초마다 💰 동전을 벌어요.</div></li>' +
@@ -5117,8 +5157,8 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     '<li><span>🏪</span><div><b>가게에서 더 좋게 만들어요</b><br>달리기 기계 · 펫 자리 · 행운 · 빨리 부화. 🎁 선물 상자도 4분마다 열어요.</div></li>' +
     '<li><span>🌙</span><div><b>낮 5분이 지나면 밤이 돼요</b><br>밤 5분이 지나 <b>☀️ 아침</b>이 되면 둥지의 알이 모두 새 알로 바뀌어요. 밤이 시작되면 12초 동안 집 문이 잠겨요.</div></li>' +
     '<li><span>🌪️</span><div><b>엄마 동물에게 맞으면</b><br>빙글빙글 돌며 아주 멀리 날아가요. 알은 둥지로 돌아가요.</div></li>' +
-    '<li><span>👁️</span><div><b>1인칭 · 3인칭으로 바꿔 봐요</b><br>오른쪽 위 단추(V)를 눌러요. 둘 다 <b>걷지 않는 손으로 화면을 밀면 둘러봐요</b>(3인칭은 <b>🧭 정면</b>으로 되돌려요). 1인칭에서 한 손만 쓰면 ⬆ 걷기 · ⬅➡ 돌기 · ⬇ 뒤로예요. 알을 주우면 저절로 집 쪽을 보고, 쫓길 때는 <b>뒤 거울</b>이 나와요.</div></li>' +
-    '<li><span>👫</span><div><b>2~4명이 같이 해요</b><br>한 기기에서 <b>👫 같이 → 방 만들기</b>(방 이름 · 비밀번호 4자리), 다른 기기에서 <b>🔍 방 찾기</b> → 방 이름을 누르고 비밀번호를 넣어요. <b>🏡 우리 집 번호</b>는 처음 한 번만 똑같이 정해요. 알 · 동전 · 펫은 각자 것이에요.</div></li>' +
+    '<li><span>👁️</span><div><b>1인칭 · 3인칭으로 바꿔 봐요</b><br>오른쪽 위 단추(V)를 눌러요. 둘 다 <b>화면 동그라미를 좌우로 밀면 둘러봐요</b>(3인칭은 <b>🧭 정면</b>으로 되돌려요). 1인칭에서 걷기 동그라미만 쓰면 ⬆ 걷기 · ⬅➡ 돌기 · ⬇ 뒤로예요. 알을 주우면 저절로 집 쪽을 보고, 쫓길 때는 <b>뒤 거울</b>이 나와요.</div></li>' +
+    '<li><span>👫</span><div><b>2~4명이 같이 해요</b><br>한 기기에서 <b>👫 같이 → 방 만들기</b>(방 이름 · 비밀번호 4자리), 다른 기기에서 <b>🔍 방 찾기</b> → 방 이름을 누르고 비밀번호를 넣어요(안 보이면 <b>🔑 방 이름 넣기</b>). <b>🏡 우리 집 번호</b>는 처음 한 번만 똑같이 정해요. 알 · 동전 · 펫은 각자 것이에요.</div></li>' +
     '<li><span>🥚</span><div><b>같이 알은 함께 들어요</b><br>연결하면 <b>👫 같이 알</b>이 나타나요. 둘 이상 가까이 가면 「영차!」 — 떨어지지 말고 집까지 가면 <b>든 친구 모두</b> 짝꿍 알과 동전을 받아요. 🐗 멧돼지 아저씨가 덮칠 때 점프!</div></li>' +
     '<li><span>🎁</span><div><b>친구에게 선물해요</b><br>연결한 뒤 <b>👫 → 🎁 선물하기</b>에서 알 · 펫 · 동전을 보내요. 알을 들고 친구 옆에 가면 <b>🎁 알 주기</b> 단추도 나와요. 달리기 기계에 같이 서면 속도가 2배!</div></li>' +
     '<li><span>🔤</span><div><b>놀면서 영어 단어를 만나요</b><br>알 · 펫 · 장소 이름이 영어로 함께 나와요. 왼쪽에 뜨는 <b>단어 카드</b>를 누르면 읽어 줘요. <b>📖</b> 안에 <b>단어장 · 맞히기 · 미션</b>이 있어요. 음악과 영어는 ⏸에서 끄고 켤 수 있어요.</div></li>' +
@@ -5130,15 +5170,15 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
 
   // ---------- 멈춤 ----------
   function handsHtml() {
-    var sw = handsSwapped();
-    return '<p class="hands-title">🕹️ 움직이는 손</p><div class="hands">' +
-      '<button type="button" data-hands="0" class="' + (sw ? '' : 'on') + '">👈 왼손<small>보통</small></button>' +
-      '<button type="button" data-hands="1" class="' + (sw ? 'on' : '') + '">오른손 👉<small>손 바꾸기</small></button></div>';
+    var l = leftWalk();
+    return '<p class="hands-title">🕹️ 걷는 손</p><div class="hands">' +
+      '<button type="button" data-hands="L" class="' + (l ? 'on' : '') + '">👈 왼손<small>화면은 오른손</small></button>' +
+      '<button type="button" data-hands="R" class="' + (l ? '' : 'on') + '">오른손 👉<small>화면은 왼손(기본)</small></button></div>';
   }
   panel.addEventListener('click', function (e) {
     var b = e.target.closest('[data-hands]');
     if (!b || !profile) return;
-    profile.swap = b.getAttribute('data-hands') === '1';
+    profile.hand = b.getAttribute('data-hands');
     writeStore(); applyHands(); U.sfx.click();
     var all = panel.querySelectorAll('[data-hands]');
     for (var i = 0; i < all.length; i++) all[i].className = all[i] === b ? 'on' : '';
@@ -5375,13 +5415,13 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     save();
     stopNet();
     learn.hideCard();
-    view.yaw = 0; view.autoYaw = null; document.body.classList.remove('swap');
+    view.yaw = 0; view.autoYaw = null; document.body.classList.remove('lefty');
     mode = 'title';
     st = null; profile = null;
     hudEl.hidden = true;
     actBtn.hidden = true;
     dashBtn.hidden = jumpBtn.hidden = giveBtn.hidden = true;
-    joyReset(); look.id = null; stickEl.hidden = true;
+    joyReset(); lookReset(); stickEl.hidden = lookEl.hidden = true;
     view.trail = []; view.boost = 0;
     $('#chase').hidden = true;
     $('#hint').hidden = true;
@@ -5492,6 +5532,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   function adultDone(back) {
     return function () {
       lockUi = null;
+      pinThen = null;
       if (lockedNow()) { showLockScreen(); return; }
       lockTick();
       if (back === 'pause' && mode === 'play') openPause();
@@ -5503,18 +5544,49 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   }
   function openAdult(back) {
     U.sfx.click();
-    if (!L.hasPin(readLock())) adultSetPin(back, false);
+    pinThen = null;
+    if (!L.hasPin(readLock())) adultGate(back);
     else adultAsk(back);
   }
+  // 아이가 혼자 못 바꾸는 것: 어른 비밀번호를 맞히면 then
+  var pinThen = null, pinWhat = '';
+  function parentOnly(what, then) {
+    pinThen = then; pinWhat = what;
+    if (!L.hasPin(readLock())) adultGate('pause');
+    else adultAsk('pause');
+  }
+  // 비밀번호를 아직 안 정한 기기: 아이가 먼저 만들지 못하게 곱셈부터 풀어요
+  function adultGate(back, msg) {
+    var q = L.newSum();
+    adultOpen('🧑 어른인지 확인해요',
+      '<p class="muted">' + (pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 어른만 끌 수 있어요.<br>' : '') +
+      '어른 비밀번호를 만들기 전에 곱셈을 풀어 주세요.</p>' +
+      '<p class="lock-ask"><b>' + q.a + ' × ' + q.b + ' = ?</b></p>' + padHtml(q.answer.length) + msgHtml(msg) +
+      '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
+    pinPad(q.answer.length, function (v) {
+      var now = Date.now();
+      if (now >= pinWaitUntil && v === q.answer) { pinFails = 0; adultSetPin(back, false); return; }
+      U.sfx.nope();
+      adultGate(back, tooMany(now) || '답이 달라요. 새 문제를 풀어 주세요.');
+    });
+  }
+  function pinPassed(back, note) {
+    if (!pinThen) { adultMenu(back, note); return; }
+    var then = pinThen;
+    pinThen = null;
+    then();
+    closeModal();
+    toast('🔒 ' + U.josa(pinWhat, '을', '를') + ' 껐어요.');
+  }
   function adultAsk(back, msg) {
-    adultOpen('🔒 어른 메뉴',
-      '<p class="muted">어른 비밀번호 4자리를 눌러 주세요.</p>' + padHtml(L.PIN_LEN) + msgHtml(msg) +
+    adultOpen(pinThen ? '🔒 어른만 끌 수 있어요' : '🔒 어른 메뉴',
+      '<p class="muted">' + (pinThen ? '<b>' + U.josa(pinWhat, '을', '를') + '</b> 끄려면 ' : '') + '어른 비밀번호 4자리를 눌러 주세요.</p>' + padHtml(L.PIN_LEN) + msgHtml(msg) +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>' +
       '<button class="link" id="forgotBtn" type="button">비밀번호를 잊었어요</button>', back);
     $('#forgotBtn').addEventListener('click', function () { U.sfx.click(); adultForgot(back, L.newAsk()); });
     pinPad(L.PIN_LEN, function (v) {
       var now = Date.now();
-      if (now >= pinWaitUntil && L.checkPin(readLock(), v)) { pinFails = 0; adultMenu(back); return; }
+      if (now >= pinWaitUntil && L.checkPin(readLock(), v)) { pinFails = 0; pinPassed(back); return; }
       U.sfx.nope();
       adultAsk(back, tooMany(now) || '비밀번호가 달라요. 다시 눌러 주세요.');
     });
@@ -5524,6 +5596,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     adultOpen(changing ? '🔑 비밀번호 바꾸기' : '🔑 어른 비밀번호 정하기',
       '<p class="muted">' + (again ? '확인하게 <b>한 번 더</b> 눌러 주세요.'
         : changing ? '새 비밀번호 4자리를 눌러 주세요.'
+        : pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 어른만 끌 수 있어요.<br>어른이 비밀번호 4자리를 정해 주세요. 아이에게는 알려 주지 마세요.'
         : '놀이 시간을 정할 때 쓸 숫자 4자리를 정해 주세요.<br>아이에게는 알려 주지 마세요.') + '</p>' +
       padHtml(L.PIN_LEN) + msgHtml(msg) +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
@@ -5533,7 +5606,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
       L.setPin(readLock(), v);
       writeLock();
       U.sfx.buy();
-      adultMenu(back, '🔑 비밀번호를 정했어요. 잊지 마세요!');
+      pinPassed(back, '🔑 비밀번호를 정했어요. 잊지 마세요!');
     });
   }
   function adultForgot(back, ask, msg) {
@@ -5665,7 +5738,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   }
   function updateHud() {
     var pl = st.player, near = guardNear();
-    if (stickEl.hidden) stickEl.hidden = false;
+    if (stickEl.hidden) stickEl.hidden = lookEl.hidden = false;
     paintSkill(dashBtn, pl.dashCd / E.DASH_CD, !!st.team, false);
     paintSkill(jumpBtn, pl.jumpCd / E.JUMP_CD, false, near);
     paintGive();
@@ -5801,7 +5874,8 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   var giveTo = '', giveArm = 0, cancelSearch = null;
   var friendBtn = $('#friendBtn'), giveBtn = $('#giveBtn');
   var NET_NOTES = {
-    noroom: '그 번호의 방을 못 찾았어요. 번호를 다시 확인해요.',
+    noroom: '그 이름의 방을 못 찾았어요. 이름을 똑같이 적었는지, 방이 열려 있는지 봐요.',
+    taken: '그 이름의 방이 이미 열려 있어요. 다른 이름으로 만들어요.',
     error: '연결하지 못했어요. 인터넷을 확인하고 다시 해 봐요.',
     full: '방이 꽉 찼어요. 넷까지만 같이 할 수 있어요.',
     badpw: '비밀번호가 달라요. 다시 해 봐요.',
@@ -5816,7 +5890,6 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   function linked() { return linkedIds().length > 0; }
   function fname(id) { return friends[id] ? friends[id].data.name : '친구'; }
   function names(ids) { return ids.map(fname).join(' · '); }
-  function codeText(code) { return U.esc(String(code).replace(/^(\d{3})/, '$1 ')); }
 
   function paintFriend() {
     var ids = friendIds(), on = netState === 'connected';
@@ -6225,21 +6298,28 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     }, len);
     paint();
   }
-  function openMake() {
-    if (needFamily(openMake)) return;
-    var first = store.room || ROOM_NAMES[Math.floor(Math.random() * ROOM_NAMES.length)] + ' 방';
-    openModal('<h2>🏠 방 만들기</h2><p><b>방 이름</b>을 정해요.</p>' +
-      '<form id="roomForm"><input id="roomName" maxlength="10" autocomplete="off" aria-label="방 이름" value="' + U.esc(first) + '">' +
-      '<button type="submit">다음 ▶</button></form><p class="muted">진짜 이름 대신 별명을 써요.</p>' +
+  // 방 이름 적는 창: 다 적으면 done(이름)
+  function askRoomName(title, text, value, button, done) {
+    openModal('<h2>' + title + '</h2>' + text +
+      '<form id="roomForm"><input id="roomName" maxlength="10" autocomplete="off" aria-label="방 이름" placeholder="방 이름" value="' + U.esc(value) + '">' +
+      '<button type="submit">' + button + '</button></form>' +
       '<div class="row"><button class="secondary" data-close>닫기</button></div>', { cls: 'friend-make' });
     $('#roomForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      var name = $('#roomName').value.replace(/\s+/g, ' ').trim().slice(0, 10) || first;
+      var name = $('#roomName').value.replace(/\s+/g, ' ').trim().slice(0, 10) || value;
+      if (!name) { toast('🏠 방 이름을 적어요.', 'warn'); return; }
       $('#roomName').blur();
-      store.room = name;
-      writeStore();
       U.sfx.click();
       closeModal();
+      done(name);
+    });
+  }
+  function openMake() {
+    if (needFamily(openMake)) return;
+    var first = store.room || ROOM_NAMES[Math.floor(Math.random() * ROOM_NAMES.length)] + ' 방 ' + (10 + Math.floor(Math.random() * 90));
+    askRoomName('🏠 방 만들기', '<p><b>방 이름</b>을 정해요. 친구가 이 이름으로 들어와요.</p><p class="muted">진짜 이름 말고, 우리끼리만 아는 이름이 좋아요.</p>', first, '다음 ▶', function (name) {
+      store.room = name;
+      writeStore();
       openNumber('🔒 비밀번호 정하기', '<b>' + U.esc(name) + '</b>의 비밀번호 <b>4자리</b>를 눌러요.<br>같이 놀 친구에게만 알려 줘요.', 4, function (pw) {
         myRoom = { name: name, pw: pw };
         pendRoom = null;
@@ -6252,7 +6332,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
   }
   function openEnter(code, name, again) {
     pendRoom = { code: code, name: name };
-    var label = name ? '<b>' + U.esc(name) + '</b>' : '<b>' + codeText(code) + '번 방</b>';
+    var label = '<b>' + U.esc(name || '이 방') + '</b>';
     openNumber('🔒 비밀번호 넣기', (again ? '<span class="xfer-msg">비밀번호가 달라요. 다시 눌러요.</span><br>' : '') + label + '의 비밀번호 <b>4자리</b>를 눌러요.', 4, function (pw) {
       closeModal();
       netRole = 'guest';
@@ -6262,9 +6342,8 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     });
   }
   function openJoin() {
-    openNumber('🔑 방 번호 넣기', '친구 화면에 나온 <b>방 번호 6자리</b>를 눌러요.', 6, function (code) {
-      closeModal();
-      openEnter(code, '');
+    askRoomName('🔑 방 이름 넣기', '<p>친구가 정한 <b>방 이름</b>을 똑같이 적어요.</p>', '', '다음 ▶', function (name) {
+      openEnter(window.EggNet.roomCode(name), name);
     });
   }
   function openFamily(after) {
@@ -6297,7 +6376,7 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
         : !list.length ? '<p class="big-line">열려 있는 방이 없어요</p><p class="muted">한 기기에서 <b>👫 같이 → 방 만들기</b>를 먼저 눌러요.<br>우리 집 번호가 서로 같은지도 봐요.</p>'
           : '<p>들어갈 방을 눌러요.</p><div class="col">' + list.map(function (r, i) {
             var full = r.n > window.EggNet.MAX_GUESTS;
-            return '<button data-room="' + i + '"' + (full ? ' disabled' : '') + '>🔒 ' + (r.name ? U.esc(r.name) : codeText(r.code) + '번 방') + ' · ' + (full ? '꽉 찼어요' : r.n + '명') + '</button>';
+            return '<button data-room="' + i + '"' + (full ? ' disabled' : '') + '>🔒 ' + U.esc(r.name || '이름 없는 방') + ' · ' + (full ? '꽉 찼어요' : r.n + '명') + '</button>';
           }).join('') + '</div>';
       show(body + '<div class="col"><button class="secondary" id="findAgain">🔄 다시 찾기</button></div>');
       $('#findAgain').addEventListener('click', function () { U.sfx.click(); closeModal(); openFind(); });
@@ -6327,14 +6406,14 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
     } else if (netState === 'waiting') {
       body = '<p class="big-line">🏠 <b>' + U.esc(myRoom ? myRoom.name : '') + '</b></p><p>비밀번호</p><div class="room-code">' + (myRoom ? myRoom.pw.split('').join(' ') : '') + '</div>' +
         '<p>친구는 <b>👫 같이 → 🔍 방 찾기</b>에서<br>이 방을 누르고 비밀번호를 넣어요.</p>' +
-        '<p class="muted">방이 안 보이면 🔑 방 번호 넣기: <b>' + codeText(netCode) + '</b></p>' +
+        '<p class="muted">방이 안 보이면 <b>🔑 방 이름 넣기</b>에서<br>이 이름을 적어요.</p>' +
         '<div class="col"><button data-close>▶ 놀면서 기다리기</button><button class="secondary" id="netStop">방 닫기</button></div>';
     } else if (netState === 'connecting') {
       body = '<p class="big-line">연결하는 중이에요…</p><div class="col"><button class="secondary" id="netStop">그만하기</button></div>';
     } else {
       body = '<p>아이패드 2~4대로 같은 마을에서 놀아요.<br>모두 <b>인터넷</b>에 연결되어 있어야 해요.</p>' +
         (netNote ? '<p class="xfer-msg">' + netNote + '</p>' : '') +
-        '<div class="col"><button id="netHost">🏠 방 만들기</button><button id="netFind">🔍 방 찾기</button><button id="netJoin">🔑 방 번호 넣기</button><button class="secondary" data-close>닫기</button></div>';
+        '<div class="col"><button id="netHost">🏠 방 만들기</button><button id="netFind">🔍 방 찾기</button><button id="netJoin">🔑 방 이름 넣기</button><button class="secondary" data-close>닫기</button></div>';
     }
     openModal('<h2>👫 같이 하기</h2>' + body, { cls: 'friend' });
     var b;
@@ -6402,12 +6481,15 @@ body.swap #giveBtn { right: auto; left: calc(env(safe-area-inset-left, 0px) + 18
       if (!modalOpen) {
         var input = forced || inputVec();
         if (view.mode === 1 && !forced && Math.abs(input.mx) > 0.2) view.autoYaw = null;
+        if (look.id !== null && look.mx) {             // 화면 조이스틱: 민 만큼 빠르게 돌아요
+          view.yaw = E.angleDiff(0, view.yaw + look.mx * TURN_SPEED * dt); view.autoYaw = null;
+        }
         if (view.autoYaw != null) {
           view.yaw = E.turnToward(view.yaw, view.autoYaw, 6 * dt);
           if (view.yaw === view.autoYaw) view.autoYaw = null;
         }
         if (view.mode === 1 && !forced) {
-          if (joy.two || look.id !== null) {           // 두 손: 왼손은 걷기(옆걸음까지), 오른손은 둘러보기
+          if (joy.two || look.id !== null) {           // 두 손: 한 손은 걷기(옆걸음까지), 다른 손은 둘러보기
             var sn = Math.sin(view.yaw), cs = Math.cos(view.yaw);
             input = { mx: sn * input.my + cs * input.mx, my: cs * input.my - sn * input.mx };
           } else {
