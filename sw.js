@@ -1,6 +1,6 @@
 /* 알 훔치기 대작전 — 오프라인 저장(서비스 워커). tools/build-single-file.js pwa 가 만들어요. 손으로 고치지 않아요. */
 'use strict';
-const CACHE = 'egg-heist-64b47a02cb';
+const CACHE = 'egg-heist-9ce01ee6cd';
 const FILES = ["./","./index.html","./manifest.webmanifest","./icon-180.png","./icon-192.png","./icon-512.png","./icon-512-maskable.png"];
 
 // 새 판을 받으면 통째로 저장해 두고 바로 바꿔요(다음에 열 때 새 판)
