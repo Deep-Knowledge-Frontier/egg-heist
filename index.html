@@ -257,6 +257,8 @@ button:active { transform: translateY(2px); }
 .lock-h { margin: 10px 0 8px; font-size: 18px; color: #5a3418; }
 .lock-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .panel .lock-grid button { font-size: 20px; }
+.lock-grid.three { grid-template-columns: repeat(3, 1fr); }
+.panel .lock-grid.three button { font-size: 18px; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .lock-ask { margin: 8px 0 0; font-size: 17px; font-weight: 800; }
 .lock-ask b { font: 900 30px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 4px; color: #5a3418; }
 .pin-dots { display: flex; justify-content: center; gap: 14px; margin: 10px 0 12px; }
@@ -2072,9 +2074,9 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   <script>
 /* 알 훔치기 대작전 — 놀이 시간 잠금 규칙 (화면과 따로 · Node에서 테스트)
  *
- * - 어른이 비밀번호 4자리로 「지금부터 ○분」 놀 시간을 줘요. 시간은 진짜 시계로 흘러가요.
- * - 시간이 끝나면 잠겨요. 어른이 다시 시간을 주거나 「제한 없이」로 바꾸기 전에는 못 해요.
- * - 처음에는 제한 없음(잠금 꺼짐)이에요. 기기 하나(주소 하나)에 잠금 하나 — 사람을 바꿔도 같아요.
+ * - 처음부터 하루에 1시간 놀 수 있어요. 게임 안에 들어가 있는 시간만 세고, 날짜가 바뀌면 다시 1시간이에요.
+ * - 다 쓰면 잠겨요. 어른이 비밀번호 4자리로 「오늘 시간 더 주기」를 해야 더 놀아요.
+ * - 어른은 하루 시간을 바꾸거나 「제한 없이」로 끌 수 있어요. 기기 하나(주소 하나)에 하나 — 사람을 바꿔도 같아요.
  * - 비밀번호를 잊으면: 화면의 「물음 번호」 6자리 → 컴퓨터의 tools/lock-reset.js가 「답 번호」를 알려 줘요.
  */
 (function (root, factory) {
@@ -2085,9 +2087,11 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 
   var KEY = 'egg-heist.lock.v1';      // 게임 기록(egg-heist.v1)과 따로 저장해요
   var MIN = 60 * 1000;
-  var CHOICES = [10, 30, 60, 90];     // 어른이 고르는 놀 시간(분)
+  var DAILY = 60;                     // 처음 정해진 하루 놀이 시간(분)
+  var DAILY_CHOICES = [30, 60, 90, 120];  // 어른이 고르는 하루 시간(분)
+  var CHOICES = [10, 30, 60];         // 어른이 오늘 더 주는 시간(분)
   var WARN = [10, 5, 1];              // 이만큼 남았을 때 알려 줘요(분)
-  var BACK_SLACK = 5 * MIN;           // 시계가 이보다 많이 뒤로 가면 잠가요(시계 돌리기 막기)
+  var STOP_DAY = '2026-12-13';        // 이날은 하루 시간 없이 시작해요(어른이 「지금 멈추게 해줘」) — 어른이 준 시간만 놀아요
   var PIN_LEN = 4, ASK_LEN = 6;
 
   function fnv(str) {
@@ -2106,20 +2110,25 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   function num(x) { return typeof x === 'number' && isFinite(x) ? x : null; }
 
   // ---------- 저장 모양 ----------
-  // pin: 비밀번호를 바꾼 글자(숫자 그대로는 저장하지 않아요) · until: 이때까지 놀 수 있어요(null = 제한 없음)
-  // from: 시간을 준 때(시계를 뒤로 돌렸는지 보려고)
-  function fresh() { return { v: 1, pin: null, until: null, from: null }; }
+  // pin: 비밀번호를 바꾼 글자(숫자 그대로는 저장하지 않아요) · daily: 하루 놀이 시간(분, 0 = 제한 없음)
+  // day: 지금 세고 있는 날짜 · used: 그날 논 시간(밀리초) · extra: 그날 어른이 더 준 시간(밀리초)
+  function fresh() { return { v: 1, pin: null, daily: DAILY, day: null, used: 0, extra: 0 }; }
   function parse(text) {
     var o = null;
     try { o = JSON.parse(text); } catch (e) { o = null; }
     if (!o || typeof o !== 'object' || o.v !== 1) return fresh();
-    var L = fresh();
+    var L = fresh();                  // 앞 판의 저장(until · from)은 비밀번호만 이어받아요
     if (typeof o.pin === 'string' && /^[0-9a-z]{2,16}$/.test(o.pin)) L.pin = o.pin;
-    L.until = num(o.until);
-    L.from = L.until == null ? null : num(o.from);
+    var d = num(o.daily);
+    if (d != null && d >= 0) L.daily = d;
+    if (typeof o.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.day)) {
+      L.day = o.day;
+      L.used = Math.max(0, num(o.used) || 0);
+      L.extra = Math.max(0, num(o.extra) || 0);
+    }
     return L;
   }
-  function stringify(L) { return JSON.stringify({ v: 1, pin: L.pin, until: L.until, from: L.from }); }
+  function stringify(L) { return JSON.stringify({ v: 1, pin: L.pin, daily: L.daily, day: L.day, used: L.used, extra: L.extra }); }
 
   // ---------- 비밀번호 ----------
   function validPin(pin) { return typeof pin === 'string' && /^\d{4}$/.test(pin); }
@@ -2135,21 +2144,44 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   function checkPin(L, pin) { return !!L.pin && validPin(pin) && L.pin === hashPin(pin); }
 
   // ---------- 놀 시간 ----------
-  function limited(L) { return L.until != null; }
-  function grant(L, minutes, now) {
-    if (!(minutes > 0)) throw new Error('놀 시간은 0분보다 커야 해요');
-    L.until = now + minutes * MIN;
-    L.from = now;
+  function dayKey(now) {              // 기기의 날짜(밤 12시에 바뀌어요)
+    var d = new Date(now), m = d.getMonth() + 1, n = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (n < 10 ? '0' : '') + n;
   }
-  function unlimit(L) { L.until = null; L.from = null; }
-  function stopNow(L, now) { L.until = now; L.from = now; }
-  // 남은 시간(밀리초). 제한 없으면 Infinity, 끝났으면 0
+  // 날짜를 앞으로 넘겼을 때만 새 날이에요(시계를 뒤로 돌려도 다시 채워지지 않아요)
+  function newDay(L, now) { return L.day == null || dayKey(now) > L.day; }
+  function roll(L, now) {
+    if (newDay(L, now)) { L.day = dayKey(now); L.used = 0; L.extra = 0; }
+  }
+  function limited(L) { return L.daily > 0; }
+  function base(L, day) { return day === STOP_DAY ? 0 : L.daily * MIN; }
+  function allow(L) { return base(L, L.day) + L.extra; }
+  // 남은 시간(밀리초). 제한 없으면 Infinity, 다 썼으면 0
   function left(L, now) {
-    if (L.until == null) return Infinity;
-    if (L.from != null && now < L.from - BACK_SLACK) return 0;
-    return Math.max(0, L.until - now);
+    if (!limited(L)) return Infinity;
+    if (newDay(L, now)) return base(L, dayKey(now));
+    return Math.max(0, allow(L) - L.used);
   }
   function locked(L, now) { return left(L, now) <= 0; }
+  // 게임 안에서 ms만큼 놀았어요
+  function play(L, ms, now) {
+    if (!limited(L) || !(ms > 0)) return;
+    roll(L, now);
+    L.used = Math.min(L.used + ms, Math.max(L.used, allow(L)));
+  }
+  function addTime(L, minutes, now) {
+    if (!(minutes > 0)) throw new Error('놀 시간은 0분보다 커야 해요');
+    roll(L, now);
+    L.used = Math.min(L.used, allow(L));      // 하루 시간을 줄여 넘친 만큼은 빼고, 준 만큼 다 놀게 해요
+    L.extra += minutes * MIN;
+  }
+  function setDaily(L, minutes, now) {
+    if (!(minutes >= 0)) throw new Error('하루 놀이 시간은 0분 이상이어야 해요');
+    roll(L, now);
+    L.daily = minutes;
+  }
+  function unlimit(L) { L.daily = 0; }
+  function stopToday(L, now) { roll(L, now); L.used = Math.max(L.used, allow(L)); }
   // 지난번 남은 시간 → 지금 남은 시간 사이에 넘은 알림(분). 여러 개를 한꺼번에 넘으면 가장 작은 것. 없으면 0
   function warnAt(prev, cur) {
     if (prev == null || !isFinite(prev) || !isFinite(cur) || cur <= 0) return 0;
@@ -2180,7 +2212,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   }
   function answer(ask) { return digits(fnv('egg-heist/열쇠/' + ask + '/다시 정해요'), ASK_LEN); }
   function checkAnswer(ask, ans) { return /^\d{6}$/.test(String(ask)) && String(ans) === answer(String(ask)); }
-  function reset(L) { L.pin = null; L.until = null; L.from = null; }
+  function reset(L) { L.pin = null; }             // 비밀번호만 지워요(놀이 시간은 그대로)
 
   // 비밀번호를 처음 만들 때 푸는 어른 확인 곱셈: 두 자리 × 두 자리(답은 늘 세 자리)
   function newSum(rand) {
@@ -2191,10 +2223,10 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   }
 
   return {
-    KEY: KEY, CHOICES: CHOICES, WARN: WARN, PIN_LEN: PIN_LEN, ASK_LEN: ASK_LEN,
+    KEY: KEY, STOP_DAY: STOP_DAY, DAILY: DAILY, DAILY_CHOICES: DAILY_CHOICES, CHOICES: CHOICES, WARN: WARN, PIN_LEN: PIN_LEN, ASK_LEN: ASK_LEN,
     fresh: fresh, parse: parse, stringify: stringify,
     validPin: validPin, hasPin: hasPin, setPin: setPin, checkPin: checkPin,
-    limited: limited, grant: grant, unlimit: unlimit, stopNow: stopNow, left: left, locked: locked, warnAt: warnAt,
+    dayKey: dayKey, limited: limited, play: play, addTime: addTime, setDaily: setDaily, unlimit: unlimit, stopToday: stopToday, left: left, locked: locked, warnAt: warnAt,
     fmtLeft: fmtLeft, label: label,
     newAsk: newAsk, answer: answer, checkAnswer: checkAnswer, reset: reset, newSum: newSum
   };
@@ -3978,6 +4010,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   var MAX_GUESTS = 3;          // 방을 만든 사람까지 4명
   var FAMILY_SLOTS = 4;        // 우리 집에서 동시에 열 수 있는 방
   var MAX_FAILS = 5, LOCK_MS = 60000;   // 비밀번호를 이만큼 틀리면 그동안 아무도 못 들어와요
+  var QUIET_MS = 8000;         // 이만큼 아무 말이 없는 친구는 꺼진 것으로 봐요(놀 때는 1초에 열 번 보내요)
   // 소개 서버는 길 정보(candidate)가 없는 CANDIDATE를 받으면 연결을 끊어요. 물음 · 답에는 쓰지 않는 길을 붙여요
   var NOWHERE = { candidate: 'candidate:1 1 udp 1 192.0.2.1 9 typ host', sdpMid: '0', sdpMLineIndex: 0 };
   function note(cid, extra) { extra.type = 'data'; extra.connectionId = cid; extra.candidate = NOWHERE; return extra; }
@@ -4014,6 +4047,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     door.fails = 0;
     return '';
   }
+  // 말이 끊긴 지 오래인 친구들(화면이 꺼졌거나 게임을 닫았는데 연결만 남은 것)
+  function quiet(list, now) { return list.filter(function (l) { return now - (l.heard || 0) > QUIET_MS; }); }
   // 방 이름은 소개 서버를 거칠 때 그대로 읽히지 않게 우리 집 번호로 섞어요
   function veil(family, i) {
     var h = 2166136261, s = 'egg-name:' + family + ':' + i, k;
@@ -4032,7 +4067,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     try { return decodeURIComponent(s).slice(0, 10); } catch (e) { return ''; }
   }
   // 소개 서버에 이름(id)을 하나 걸어요. message(m) · closed()
-  function socket(id, on) {
+  // token이 같으면 서버가 「같은 기기가 다시 왔다」고 보고 이름을 돌려줘요
+  function socket(id, on, token) {
     var ws, beat = null, dead = false;
     var api = {
       send: function (type, payload, dst) {
@@ -4045,7 +4081,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
         if (ws) { ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch (e) {} ws = null; }
       }
     };
-    try { ws = new root.WebSocket(SERVER + '&id=' + id + '&token=' + rnd(10) + '&version=1.5.4'); }
+    try { ws = new root.WebSocket(SERVER + '&id=' + id + '&token=' + (token || rnd(10)) + '&version=1.5.4'); }
     catch (e) { setTimeout(function () { if (!dead && on.closed) on.closed(); }, 0); return api; }
     ws.onmessage = function (e) {
       var m;
@@ -4098,6 +4134,12 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       if (was && on.leave) on.leave(link.id);
       if (was && !openLinks(me).length) say('waiting');
     }
+    // 자리가 꽉 찼으면 말이 끊긴 친구의 자리부터 비워요 → 그래도 꽉 찼으면 true
+    function crowded(me) {
+      if (openLinks(me).length < MAX_GUESTS) return false;
+      quiet(openLinks(me), Date.now()).forEach(function (l) { lost(me, l); });
+      return openLinks(me).length >= MAX_GUESTS;
+    }
     function peer(me, link) {
       var pc = new root.RTCPeerConnection(ICE);
       link.pc = pc; link.ice = [];
@@ -4119,6 +4161,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
         var m;
         try { m = JSON.parse(e.data); } catch (err) { return; }
         if (!m) return;
+        link.heard = Date.now();
         if (m.t === 'bye') { lost(me, link); return; }
         if (!link.ok) {
           if (me.role === 'host') { if (m.t === 'hello' && !link.denied) knock(me, link, m); return; }
@@ -4133,6 +4176,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     }
     function enter(me, link) {
       link.ok = true;
+      link.heard = Date.now();
       clearTimeout(link.wait);
       if (me.role === 'guest') {
         clearTimeout(me.timer);
@@ -4144,7 +4188,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       }
     }
     function knock(me, link, m) {
-      var why = gate(me.door, String(m.pw || ''), Date.now(), openLinks(me).length >= MAX_GUESTS);
+      var why = gate(me.door, String(m.pw || ''), Date.now(), false);
+      if (!why && crowded(me)) why = 'full';
       if (!why) { link.dc.send('{"t":"welcome"}'); enter(me, link); return; }
       link.denied = true;
       link.dc.send(JSON.stringify({ t: 'deny', why: why }));
@@ -4163,7 +4208,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       if (m.type === 'OPEN') ready();
       else if (m.type === 'ID-TAKEN') {
         if (me.role !== 'host') fail(me, 'error');
-        else if (openLinks(me).length) reopen(me);       // 친구가 있는 채로 다시 거는 중이면 잠시 뒤에
+        else if (me.opened || openLinks(me).length) reopen(me);   // 열었던 방을 다시 거는 중이면 잠시 뒤에
         else if (!me.opts.name) host(me.opts);
         else if ((me.tries = (me.tries || 0) + 1) < 3) {   // 방금 닫은 내 방이 아직 남아 있을 수 있어 조금 뒤에 다시
           if (me.sock) { me.sock.close(); me.sock = null; }
@@ -4179,7 +4224,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
         if (old && old.ok) return;
         if (old) dropLink(me, old);
         var cid = typeof p.connectionId === 'string' ? p.connectionId : 'dc_' + rnd(12);
-        if (openLinks(me).length >= MAX_GUESTS) { me.sock.send('CANDIDATE', note(cid, { full: 1 }), m.src); return; }
+        if (crowded(me)) { me.sock.send('CANDIDATE', note(cid, { full: 1 }), m.src); return; }
         var link = me.links[m.src] = { id: 'g' + (++me.seq), src: m.src, cid: cid, ice: [] };
         var pc = peer(me, link);
         pc.ondatachannel = function (ev) { channel(me, link, ev.channel); };
@@ -4201,20 +4246,29 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       }
     }
     function open(me, id, ready) {
-      me.sock = socket(id, {
+      var sock = {
         message: function (m) { if (s === me) handle(me, m, ready); },
         closed: function () {
           if (s !== me) return;
           me.sock = null;
-          if (!openLinks(me).length) fail(me, 'error');
-          else if (me.role === 'host') reopen(me);             // 친구가 더 들어올 수 있게 다시 걸어요
+          // 방을 만든 쪽: 한 번 연 방은 끊겨도 닫지 않고 다시 걸어요(아이패드가 잠깐 잠들면 끊겨요)
+          if (me.role === 'host' && (me.opened || openLinks(me).length)) reopen(me);
+          else if (!openLinks(me).length) fail(me, 'error');
         }
-      });
+      };
+      me.sock = socket(id, sock, me.token);
     }
-    function reopen(me) {
+    function reopen(me, delay) {
       if (me.sock) { me.sock.close(); me.sock = null; }
       clearTimeout(me.timer);
-      me.timer = setTimeout(function () { if (s === me && !me.sock) open(me, PREFIX + me.code, function () {}); }, 4000);
+      me.timer = setTimeout(function () { if (s === me && !me.sock) open(me, PREFIX + me.code, function () {}); }, delay || 4000);
+    }
+    // 화면이 다시 돌아왔거나 인터넷이 다시 붙었을 때: 말없이 끊겼을 수 있으니 방을 새로 걸어요
+    function refresh() {
+      var me = s;
+      if (!me || me.role !== 'host' || !me.opened) return;
+      reopen(me, 300);
+      setFamily(me.opts.family);
     }
     // 우리 집 번호를 아는 기기가 물어보면 방 번호를 알려 줘요
     function beacon(me, family, slot) {   // 물음에는 방 번호 · 사람 수 · 섞은 방 이름만 답해요
@@ -4224,18 +4278,19 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
           if (s !== me) return;
           if (m.type === 'ID-TAKEN') { b.close(); beacon(me, family, slot + 1); return; }
           if (m.type === 'CANDIDATE' && m.payload && m.payload.probe && m.src) {
-            b.send('CANDIDATE', note(m.payload.connectionId, { found: { code: me.code, n: openLinks(me).length + 1, name: mask(me.opts.name || '', family) } }), m.src);
+            var there = openLinks(me).length - quiet(openLinks(me), Date.now()).length;
+            b.send('CANDIDATE', note(m.payload.connectionId, { found: { code: me.code, n: there + 1, name: mask(me.opts.name || '', family) } }), m.src);
           }
         },
         closed: function () { setTimeout(function () { if (s === me && me.beacon === b) beacon(me, family, 1); }, 4000); }
-      });
+      }, me.beaconToken);
     }
 
     // opts: { family(우리 집 번호), name(방 이름), password(4자리) }
     function host(opts) {
       close();
       opts = opts || {};
-      var me = s = { role: 'host', code: opts.name ? roomCode(opts.name) : rnd(6), links: {}, seq: 0, opts: opts };
+      var me = s = { role: 'host', code: opts.name ? roomCode(opts.name) : rnd(6), links: {}, seq: 0, opts: opts, token: rnd(10), beaconToken: rnd(10) };
       me.door = { pass: opts.password || '', fails: 0, until: 0 };
       say('connecting');
       start(me);
@@ -4245,6 +4300,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       me.timer = setTimeout(function () { if (s === me && (!me.sock || !me.sock.ready())) fail(me, 'error'); }, 15000);
       open(me, PREFIX + me.code, function () {
         clearTimeout(me.timer);
+        me.opened = true;
         say('waiting');
         setFamily(me.opts.family);
       });
@@ -4328,10 +4384,10 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       }
       return function () { over = true; clearTimeout(timer); sock.close(); };
     }
-    return { host: host, join: join, send: send, sendTo: sendTo, peers: peers, close: close, search: search, setFamily: setFamily };
+    return { host: host, join: join, send: send, sendTo: sendTo, peers: peers, close: close, search: search, setFamily: setFamily, refresh: refresh };
   }
 
-  root.EggNet = { create: create, supported: supported, MAX_GUESTS: MAX_GUESTS, roomCode: roomCode, gate: gate, mask: mask, unmask: unmask };
+  root.EggNet = { create: create, supported: supported, MAX_GUESTS: MAX_GUESTS, QUIET_MS: QUIET_MS, quiet: quiet, roomCode: roomCode, gate: gate, mask: mask, unmask: unmask };
 }(typeof globalThis !== 'undefined' ? globalThis : this));
 
 </script>
@@ -5271,6 +5327,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     '<li><span>🥚</span><div><b>같이 알은 함께 들어요</b><br>연결하면 <b>👫 같이 알</b>이 나타나요. 둘 이상 가까이 가면 「영차!」 — 떨어지지 말고 집까지 가면 <b>든 친구 모두</b> 짝꿍 알과 동전을 받아요. 🐗 멧돼지 아저씨가 덮칠 때 점프!</div></li>' +
     '<li><span>🎁</span><div><b>친구에게 선물해요</b><br>연결한 뒤 <b>👫 → 🎁 선물하기</b>에서 알 · 펫 · 동전을 보내요. 알을 들고 친구 옆에 가면 <b>🎁 알 주기</b> 단추도 나와요. 달리기 기계에 같이 서면 속도가 2배!</div></li>' +
     '<li><span>🔤</span><div><b>놀면서 영어 단어를 만나요</b><br>알 · 펫 · 장소 이름이 영어로 함께 나와요. 왼쪽에 뜨는 <b>단어 카드</b>를 누르면 읽어 줘요. <b>📖</b> 안에 <b>단어장 · 맞히기 · 미션</b>이 있어요. <b>맞히면 💰 상금과 ⭐ 별</b>, 별 10개면 🎁 선물 상자(알 · 속도 · 큰 상금)! 음악은 ⏸에서 끄고 켜요. 영어 설정 끄기는 어른만 돼요.</div></li>' +
+    '<li><span>⏰</span><div><b>하루 놀이 시간이 있어요</b><br>처음에는 <b>하루 1시간</b>이에요. 남은 시간은 ⏰에 보여요. 다 쓰면 내일 다시 놀 수 있고, 더 놀려면 어른에게 말해요.</div></li>' +
     '</ol><p class="muted">⏸ 멈춤(P) · 🔊 소리(M) · 🏠 집으로(H) · 📖 도감(B) · 👁️ 시점(V)</p>';
   function openHelp(first) {
     U.sfx.click();
@@ -5544,6 +5601,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   var lock = L.parse(U.storeGet(L.KEY));
   var lockUi = null;          // 'lock' = 잠금 화면 · 'adult' = 어른 메뉴가 떠 있어요
   var lastLeft = null;        // 10 · 5 · 1분 알림을 한 번씩만 하려고
+  var lastTick = null;        // 게임 안에서 마지막으로 시간을 센 때
   var padKey = null;          // 숫자판이 떠 있으면 키보드 숫자도 받아요
   var pinFails = 0, pinWaitUntil = 0;
   var timerEl = $('#timer'), titleTimeEl = $('#titleTime');
@@ -5552,11 +5610,21 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   function lockedNow() { return L.locked(readLock(), Date.now()); }
   function leftNoteHtml() {
     if (!L.limited(readLock())) return '';
-    return '<p class="time-note">⏰ 남은 놀이 시간 <b>' + L.fmtLeft(L.left(lock, Date.now())) + '</b></p>';
+    return '<p class="time-note">⏰ 오늘 남은 놀이 시간 <b>' + L.fmtLeft(L.left(lock, Date.now())) + '</b></p>';
+  }
+  // 게임 안에 들어가 있는 동안만 오늘 논 시간을 더해요(처음 화면 · 다른 앱 · 어른 메뉴는 빼요)
+  function countPlay(now) {
+    var playing = mode === 'play' && !document.hidden && !lockUi;
+    if (playing && lastTick != null && L.limited(lock)) {
+      L.play(lock, Math.min(now - lastTick, 5000), now);   // 잠든 기기를 깨웠을 때 한꺼번에 세지 않아요
+      writeLock();
+    }
+    lastTick = playing ? now : null;
   }
   function lockTick() {
     var now = Date.now();
     readLock();
+    countPlay(now);
     var left = L.left(lock, now);
     if (!L.limited(lock)) {
       if (!timerEl.hidden) timerEl.hidden = true;
@@ -5567,20 +5635,25 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       timerEl.className = 'pill time' + (left <= 5 * 60000 ? ' low' : '');
       timerEl.innerHTML = '<span class="i">⏰</span><b>' + txt + '</b>';
       titleTimeEl.hidden = false;
-      titleTimeEl.innerHTML = '⏰ 남은 놀이 시간 <b>' + txt + '</b>';
+      titleTimeEl.innerHTML = '⏰ 오늘 남은 놀이 시간 <b>' + txt + '</b>';
     }
     var w = L.warnAt(lastLeft, left);
     lastLeft = left;
     if (w && mode === 'play') { toast('⏰ 놀이 시간이 <b>' + w + '분</b> 남았어요', 'warn'); U.sfx.gift(); }
     if (left <= 0 && !lockUi) showLockScreen();
+    else if (left > 0 && lockUi === 'lock') {   // 날이 바뀌었거나 다른 창에서 시간을 줬어요
+      lockUi = null;
+      closeModal();
+      toast('☀️ 다시 놀 수 있어요!', 'new');
+    }
   }
   function showLockScreen() {
     var who = profile ? profile.name : '';
     if (mode === 'play') toTitle();          // 저장하고 처음 화면으로
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     lockUi = null;
-    openModal('<div class="lock-ic">⏰</div><h2>놀이 시간이 끝났어요</h2>' +
-      '<p class="big-line">잘 놀았어요!<br>다음에 또 만나요 🦝</p>' +
+    openModal('<div class="lock-ic">⏰</div><h2>오늘 놀이 시간이 끝났어요</h2>' +
+      '<p class="big-line">잘 놀았어요!<br>내일 또 만나요 🦝</p>' +
       (who ? '<p class="muted">' + U.esc(who) + '의 놀이는 저장했어요.</p>' : '') +
       '<p class="muted">더 놀고 싶으면 어른에게 물어봐요.</p>' +
       '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 어른 메뉴</button></div>',
@@ -5706,7 +5779,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       '<p class="muted">' + (again ? '확인하게 <b>한 번 더</b> 눌러 주세요.'
         : changing ? '새 비밀번호 4자리를 눌러 주세요.'
         : pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 어른만 끌 수 있어요.<br>어른이 비밀번호 4자리를 정해 주세요. 아이에게는 알려 주지 마세요.'
-        : '놀이 시간을 정할 때 쓸 숫자 4자리를 정해 주세요.<br>아이에게는 알려 주지 마세요.') + '</p>' +
+        : '놀이 시간을 더 줄 때 쓸 숫자 4자리를 정해 주세요.<br>아이에게는 알려 주지 마세요.') + '</p>' +
       padHtml(L.PIN_LEN) + msgHtml(msg) +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
     pinPad(L.PIN_LEN, function (v) {
@@ -5722,7 +5795,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     adultOpen('🔑 비밀번호를 잊었을 때',
       '<p class="muted">이 <b>물음 번호</b>를 컴퓨터의 <b>tools/lock-reset.js</b>나 Claude에게 알려 주고, 받은 <b>답 번호</b> 6자리를 눌러 주세요.</p>' +
       '<p class="lock-ask">물음 번호 <b>' + ask + '</b></p>' + padHtml(L.ASK_LEN) + msgHtml(msg) +
-      '<p class="muted small">맞으면 비밀번호와 놀이 시간 잠금이 지워져요. 게임 기록은 그대로예요.</p>' +
+      '<p class="muted small">맞으면 비밀번호를 새로 정할 수 있어요. 게임 기록은 그대로예요.</p>' +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
     pinPad(L.ASK_LEN, function (v) {
       var now = Date.now();
@@ -5740,33 +5813,48 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     var now = Date.now();
     readLock();
     var left = L.left(lock, now), on = L.limited(lock);
-    var status = !on ? '♾️ 지금은 <b>제한 없이</b> 놀아요'
-      : left > 0 ? '⏰ 남은 놀이 시간 <b>' + L.fmtLeft(left) + '</b>'
-      : '⏰ 놀이 시간이 <b>끝났어요</b>';
+    var status = !on ? '♾️ 지금은 <b>시간 제한 없이</b> 놀아요'
+      : left > 0 ? '⏰ 오늘 남은 놀이 시간 <b>' + L.fmtLeft(left) + '</b>'
+      : '⏰ 오늘 놀이 시간을 <b>다 썼어요</b>';
     adultOpen('🔒 어른 메뉴',
       (note ? '<p class="xfer-ok">' + note + '</p>' : '') +
       '<p class="lock-status">' + status + '</p>' +
-      '<h3 class="lock-h">지금부터 놀 시간 주기</h3>' +
-      '<div class="lock-grid">' + L.CHOICES.map(function (m) {
-        return '<button type="button" data-min="' + m + '">⏰ ' + L.label(m) + '</button>';
+      (on ? '<h3 class="lock-h">오늘 시간 더 주기</h3>' +
+        '<div class="lock-grid three">' + L.CHOICES.map(function (m) {
+          return '<button type="button" data-add="' + m + '">+' + L.label(m) + '</button>';
+        }).join('') + '</div>' : '') +
+      '<h3 class="lock-h">하루 놀이 시간</h3>' +
+      '<div class="lock-grid">' + L.DAILY_CHOICES.map(function (m) {
+        var cur = lock.daily === m;
+        return '<button type="button" data-daily="' + m + '"' + (cur ? '' : ' class="secondary"') + '>' + (cur ? '✔ ' : '') + L.label(m) + '</button>';
       }).join('') + '</div>' +
       '<div class="col">' +
-      (on && left > 0 ? '<button class="secondary" id="stopNowBtn" type="button">⏹ 지금 그만하기</button>' : '') +
-      (on ? '<button class="secondary" id="unlimitBtn" type="button">♾️ 제한 없이 놀기 (잠금 끄기)</button>' : '') +
+      (on && left > 0 ? '<button class="secondary" id="stopNowBtn" type="button">⏹ 오늘은 그만하기</button>' : '') +
+      (on ? '<button class="secondary" id="unlimitBtn" type="button">♾️ 시간 제한 끄기</button>' : '') +
       '<button class="secondary" id="changePinBtn" type="button">🔑 비밀번호 바꾸기</button>' +
       '<button data-close type="button">닫기</button></div>' +
-      '<p class="muted small">시간은 이 기기에서 진짜 시계로 세요. 멈춤을 누르거나 창을 닫아도 줄어들어요. 끝나면 저장하고 잠가요. 사람을 바꿔도 같은 시간이에요.</p>', back);
-    panel.querySelector('.lock-grid').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-min]');
-      if (!b) return;
-      L.grant(readLock(), +b.getAttribute('data-min'), Date.now());
-      writeLock();
-      lastLeft = null;
-      U.sfx.buy();
-      closeModal();
+      '<p class="muted small">게임 안에 들어가 있는 시간만 세요. 밤 12시가 지나면 다시 채워져요. 이 기기에만 걸리고, 사람을 바꿔도 같은 시간이에요.</p>', back);
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-add]'), function (b) {
+      b.addEventListener('click', function () {
+        L.addTime(readLock(), +b.getAttribute('data-add'), Date.now());
+        writeLock();
+        lastLeft = null;
+        U.sfx.buy();
+        closeModal();
+      });
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-daily]'), function (b) {
+      b.addEventListener('click', function () {
+        var m = +b.getAttribute('data-daily');
+        L.setDaily(readLock(), m, Date.now());
+        writeLock();
+        lastLeft = null;
+        U.sfx.buy();
+        adultMenu(back, '⏰ 하루 놀이 시간을 ' + L.label(m) + '으로 정했어요.');
+      });
     });
     var sb = $('#stopNowBtn'), ub = $('#unlimitBtn');
-    if (sb) sb.addEventListener('click', function () { L.stopNow(readLock(), Date.now()); writeLock(); U.sfx.click(); closeModal(); });
+    if (sb) sb.addEventListener('click', function () { L.stopToday(readLock(), Date.now()); writeLock(); U.sfx.click(); closeModal(); });
     if (ub) ub.addEventListener('click', function () { L.unlimit(readLock()); writeLock(); lastLeft = null; U.sfx.click(); closeModal(); });
     $('#changePinBtn').addEventListener('click', function () { U.sfx.click(); adultSetPin(back, true); });
   }
@@ -5780,11 +5868,19 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
+      lastTick = null;
       save();
       if (mode === 'play' && !modalOpen) openPause();
-    } else lockTick();
+    } else {
+      lockTick();
+      if (net) net.refresh();                 // 잠든 동안 끊긴 방을 새로 걸어요
+    }
   });
-  window.addEventListener('pagehide', save);
+  window.addEventListener('online', function () { if (net) net.refresh(); });
+  window.addEventListener('pagehide', function (e) {
+    save();
+    if (!e.persisted && net && netState !== 'idle') stopNet();   // 새로고침 · 닫기: 친구 자리를 바로 비워요
+  });
 
   // ---------- 위쪽 숫자판 ----------
   var hudCoins = $('#coins'), hudRate = $('#rate'), hudSpeed = $('#speed'), hudGain = $('#gain');
@@ -6483,7 +6579,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       if (!(modalOpen && panel.classList.contains('friend-find'))) return;
       closeModal();
       var body = failed ? '<p class="xfer-msg">' + NET_NOTES.error + '</p>'
-        : !list.length ? '<p class="big-line">열려 있는 방이 없어요</p><p class="muted">한 기기에서 <b>👫 같이 → 방 만들기</b>를 먼저 눌러요.<br>우리 집 번호가 서로 같은지도 봐요.</p>'
+        : !list.length ? '<p class="big-line">열려 있는 방이 없어요</p><p class="muted">한 기기에서 <b>👫 같이 → 방 만들기</b>를 먼저 눌러요.<br>우리 집 번호가 서로 같은지도 봐요.<br>방 만든 기기는 <b>게임 화면을 켜 두어야</b> 해요.<br><b>🔑 방 이름 넣기</b>로도 들어갈 수 있어요.</p>'
           : '<p>들어갈 방을 눌러요.</p><div class="col">' + list.map(function (r, i) {
             var full = r.n > window.EggNet.MAX_GUESTS;
             return '<button data-room="' + i + '"' + (full ? ' disabled' : '') + '>🔒 ' + U.esc(r.name || '이름 없는 방') + ' · ' + (full ? '꽉 찼어요' : r.n + '명') + '</button>';
