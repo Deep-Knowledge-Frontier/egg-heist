@@ -6809,7 +6809,15 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 <script>
 /* 오프라인 저장: https 주소(또는 이 컴퓨터 localhost)에서만 켜져요 */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      // 켜 놓은 채로도 새 판이 나왔는지 1분마다(그리고 돌아올 때) 봐요 → 있으면 저장하고 저절로 새 판으로 열려요
+      function check() { if (!document.hidden) reg.update().catch(function () {}); }
+      setInterval(check, 60000);
+      document.addEventListener('visibilitychange', check);
+      window.addEventListener('online', check);
+    }).catch(function () {});
+  });
 }
 </script>
 </body>
