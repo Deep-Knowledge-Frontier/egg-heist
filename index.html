@@ -590,6 +590,19 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   #wordCard { left: 272px; bottom: 49%; }
 }
 
+/* ===== 영어 상금 · 선물 ===== */
+#dexBtn.ready { position: relative; background: #fff2a8; animation: readyPulse 0.9s ease-in-out infinite alternate; }
+#dexBtn.ready::after { content: '🎁'; position: absolute; right: -7px; bottom: -7px; font-size: 20px; line-height: 1; }
+@keyframes readyPulse { to { transform: scale(1.1); } }
+.stars { margin: 8px 0; line-height: 1; white-space: nowrap; }
+.stars i { font-style: normal; font-size: 22px; color: #e3d3ae; }
+.stars i.on { color: #f2a900; }
+.stars b { font-size: 26px; margin-left: 6px; vertical-align: -2px; }
+.q-prize { display: inline-block; color: #9a5b00; font-weight: 900; }
+.gift-open { background: #ffd23f; animation: readyPulse 0.7s ease-in-out infinite alternate; }
+.gift-pic { animation: giftPop 0.6s cubic-bezier(0.2, 1.8, 0.4, 1); }
+@keyframes giftPop { from { transform: scale(0.2) rotate(-25deg); } to { transform: none; } }
+
 </style>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -1412,6 +1425,31 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     return true;
   }
 
+  // ---------- 영어 선물 상자 ----------
+  // 영어를 맞혀 모은 별 10개로 열어요: 알(희귀부터) · 속도 · 큰 상금 중 하나
+  var PRIZE_RARITY = [0, 60, 28, 10, 2];
+  function englishGift(st) {
+    var r = rand(st), full = false;
+    if (r < 0.5) {
+      var slot = freeSlot(st);
+      if (slot >= 0) {
+        st.eggSeq += 1;
+        var egg = { id: st.eggSeq, zone: unlockedZone(st), rarity: pickWeighted(st, PRIZE_RARITY), size: pickWeighted(st, SIZES.map(function (s) { return s.weight; })) };
+        var ht = hatchTime(st, egg);
+        st.slots[slot].egg = { egg: egg, left: ht, total: ht };
+        return { kind: 'egg', egg: egg, slot: slot };
+      }
+      full = true;                       // 펫 자리가 꽉 차면 상금으로
+    } else if (r < 0.75) {
+      var up = Math.round(treadGain(st.treadLv) * 30);
+      st.speed += up;
+      return { kind: 'speed', amount: up };
+    }
+    var amount = Math.max(150, giftAmount(st) * 3);
+    st.coins += amount;
+    return { kind: 'coins', amount: amount, full: full };
+  }
+
   function act(st) {
     var ev = [];
     var h = actionHint(st);
@@ -1818,7 +1856,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     STIR_TIME: STIR_TIME, LOOK_TIME: LOOK_TIME, GIFT_TIME: GIFT_TIME, OFFLINE_CAP: OFFLINE_CAP,
     TREAD_GAIN: TREAD_GAIN, TREAD_COST: TREAD_COST, SLOT_COST: SLOT_COST, LUCK_COST: LUCK_COST, HATCH_COST: HATCH_COST,
     TEAM_SPEED: TEAM_SPEED, BUDDY_TREAD: BUDDY_TREAD, knock: knock, unlockedZone: unlockedZone,
-    makeGift: makeGift, receiveGift: receiveGift, giftSent: giftSent, canGiveCarry: canGiveCarry, holdEgg: holdEgg,
+    englishGift: englishGift, makeGift: makeGift, receiveGift: receiveGift, giftSent: giftSent, canGiveCarry: canGiveCarry, holdEgg: holdEgg,
     dash: dash, jump: jump, jumpHeight: jumpHeight, DASH_TIME: DASH_TIME, DASH_MULT: DASH_MULT, DASH_CD: DASH_CD,
     JUMP_TIME: JUMP_TIME, JUMP_HEIGHT: JUMP_HEIGHT, JUMP_CD: JUMP_CD, MISS_TIME: MISS_TIME,
     newState: newState, update: update, act: act, actionHint: actionHint,
@@ -2248,6 +2286,17 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   var QUIZ_WAIT = 5 * 60 * 1000;                                  // 맞히기 동전은 5분에 한 번
   function quizCoins(rate, right) { return right > 0 ? right * Math.max(20, Math.floor((rate || 0) * 10)) : 0; }
 
+  // ---------- 별과 선물 ----------
+  var STAR_GOAL = 10, ALL_BONUS = 5;      // 맞히면 별 1개 · 다 맞히면 5개 더 · 10개면 선물 상자 하나
+  // d: 사람마다 저장하는 영어 기록 → 이번에 새로 생긴 선물 수
+  function addStars(d, n) {
+    var stars = (d.stars > 0 ? Math.floor(d.stars) : 0) + n;
+    var got = Math.floor(stars / STAR_GOAL);
+    d.stars = stars % STAR_GOAL;
+    d.gifts = (d.gifts > 0 ? Math.floor(d.gifts) : 0) + got;
+    return got;
+  }
+
   // ---------- 작은 미션(한 번에 3개) ----------
   var MISSIONS = [
     { id: 'eggs', ev: 'deliver', goal: 3, emoji: '🥚', ko: '알 3개 집에 가져오기', en: 'Bring 3 eggs home' },
@@ -2292,6 +2341,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   return {
     BASIC: BASIC, petWord: petWord, guardWord: guardWord, placeWord: placeWord, book: book, count: count,
     quizPool: quizPool, quiz: quiz, tooClose: tooClose, QUIZ_WAIT: QUIZ_WAIT, quizCoins: quizCoins,
+    STAR_GOAL: STAR_GOAL, ALL_BONUS: ALL_BONUS, addStars: addStars,
     MISSIONS: MISSIONS, mission: mission, newSet: newSet, load: load, bump: bump, allDone: allDone, missionCoins: missionCoins
   };
 }));
@@ -4297,6 +4347,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     var E = root.EggEngine, L = root.EggLearn, U = root.EggUtil;
     var cardEl = document.querySelector('#wordCard');
     var missionBtn = document.querySelector('#missionBtn');
+    var dexBtn = document.querySelector('#dexBtn');
     var panel = document.querySelector('#modal .panel');
     var cardWord = null, cardTimer = 0, pill = '';
 
@@ -4333,8 +4384,17 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       if (!p.learn) p.learn = {};
       p.learn.set = L.load(p.learn.set);
       if (L.allDone(p.learn.set)) p.learn.set = L.newSet(p.learn.set.round + 1);
-      quiz = null;
+      quiz = null; opened = null; ready = null; told = false;
       pill = ''; paintPill();
+    }
+    // 영어 상금을 받을 수 있으면 📖에 🎁 표시
+    var ready = null, told = false;
+    function isReady() { var d = data(); return !!d && (d.gifts > 0 || Date.now() - (d.quizAt || 0) >= L.QUIZ_WAIT); }
+    function tick() {
+      if (!data() || !h.st()) return;
+      var now = isReady();
+      if (now !== ready) { ready = now; dexBtn.classList.toggle('ready', now); if (!now) told = false; }
+      if (now && !told && !h.modalOpen()) { told = true; h.toast('📖 영어를 맞히면 <b>상금</b>과 🎁 <b>선물</b>!', 'new'); }
     }
     function paintPill() {
       var d = data(); if (!d) return;
@@ -4364,7 +4424,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 
     // ---------- 도감 · 단어장 · 맞히기 · 미션 창 ----------
     var TABS = [['pets', '📖', '도감'], ['words', '🔤', '단어장'], ['quiz', '🎮', '맞히기'], ['mission', '⭐', '미션']];
-    var tab = 'pets', quiz = null, quizTimer = 0;
+    var tab = 'pets', quiz = null, quizTimer = 0, opened = null;
     function tabsHtml() {
       return '<div class="tabs">' + TABS.map(function (t) {
         return '<button type="button" data-tab="' + t[0] + '"' + (t[0] === tab ? ' class="on"' : '') + '><span>' + t[1] + '</span>' + t[2] + '</button>';
@@ -4379,10 +4439,10 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     function open(t) {
       if (!h.st()) return;
       tab = t || 'pets';
-      quiz = null; clearTimeout(quizTimer);
+      quiz = null; opened = null; clearTimeout(quizTimer);
       U.sfx.click();
       hideCard();
-      h.openModal(html(), { cls: 'dex', onClose: function () { clearTimeout(quizTimer); quiz = null; } });
+      h.openModal(html(), { cls: 'dex', onClose: function () { clearTimeout(quizTimer); quiz = null; opened = null; } });
     }
     function showing() { return h.modalOpen() && panel.classList.contains('dex'); }
     function redraw() { var y = panel.scrollTop; panel.innerHTML = html(); panel.scrollTop = y; }
@@ -4434,20 +4494,43 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       return '<h2>⭐ 미션</h2><p class="muted">놀면서 저절로 채워져요. 하나 끝낼 때마다 💰 <b>+' + coins + '</b></p><div class="missions">' + rows + '</div>';
     }
 
+    function waitLeft(d) { return Math.max(0, (d.quizAt || 0) + L.QUIZ_WAIT - Date.now()); }
+    function starsHtml(d) {
+      var n = d.stars > 0 ? d.stars : d.gifts > 0 ? L.STAR_GOAL : 0, k, s = '';   // 선물이 기다리면 꽉 찬 별
+      for (k = 0; k < L.STAR_GOAL; k++) s += '<i' + (k < n ? ' class="on"' : '') + '>★</i>';
+      return '<p class="stars" aria-label="별 ' + n + '개">' + s + '<b>🎁</b></p>';
+    }
+    function giftBtn(d) { return d.gifts > 0 ? '<button type="button" class="gift-open" data-quiz="gift">🎁 선물 상자 열기' + (d.gifts > 1 ? ' (' + d.gifts + '개)' : '') + '</button>' : ''; }
+    function giftHtml() {
+      var g = opened, pic, text, line;
+      if (g.kind === 'egg') {
+        var r = E.RARITIES[g.egg.rarity], z = E.SIZES[g.egg.size];
+        pic = '🥚'; line = r.en + ' Egg!';
+        text = '<b class="r' + g.egg.rarity + '">' + r.name + '</b> ' + z.name + '을 받았어요! 우리 집 펫 자리에서 곧 깨어나요.';
+      } else if (g.kind === 'speed') {
+        pic = '👟'; line = 'Speed up!'; text = '속도 <b>+' + E.fmt(g.amount) + '</b> 올라갔어요!';
+      } else {
+        pic = '💰'; line = 'Big prize!'; text = (g.full ? '펫 자리가 꽉 차서 알 대신 ' : '') + '큰 상금 <b>+' + E.fmt(g.amount) + '</b>을 받았어요!';
+      }
+      return '<div class="q-pic gift-pic">' + pic + '</div><h2>🎁 선물이에요!</h2>' + (en() ? '<p class="big-line en">' + line + '</p>' : '') +
+        '<p class="big-line">' + text + '</p><div class="row"><button type="button" data-quiz="ok">좋아요!</button></div>';
+    }
     function quizHtml() {
       var d = data();
+      if (opened) return giftHtml();
       if (!quiz) {
-        var wait = Math.max(0, (d.quizAt || 0) + L.QUIZ_WAIT - Date.now());
-        return '<h2>🎮 단어 맞히기</h2><p class="big-line">5문제예요. 듣고 고르고, 보고 골라요!</p>' +
-          '<p class="muted">' + (wait ? '동전은 ' + U.mmss(wait / 1000) + ' 뒤에 다시 받을 수 있어요. 연습은 언제든 돼요.' : '맞힌 만큼 💰 동전을 받아요. 틀려도 괜찮아요.') + '</p>' +
-          '<div class="row"><button type="button" data-quiz="start">▶ 시작!</button></div>';
+        var wait = waitLeft(d);
+        return '<h2>🎮 단어 맞히기</h2><p class="big-line">5문제예요. 맞히면 바로 <b>💰 상금</b>과 <b>⭐ 별</b>!</p>' + starsHtml(d) +
+          '<p class="muted">' + (wait ? '지금은 연습이에요. 상금과 별은 ' + U.mmss(wait / 1000) + ' 뒤에 다시 받아요.' : '별 ' + L.STAR_GOAL + '개를 모으면 🎁 선물 상자! 다 맞히면 별 ' + L.ALL_BONUS + '개를 더 줘요.') + '</p>' +
+          '<div class="row">' + giftBtn(d) + '<button type="button" data-quiz="start">▶ 시작!</button></div>';
       }
       if (quiz.i >= quiz.list.length) {
         var all = quiz.right === quiz.list.length;
         return '<div class="q-pic">' + (all ? '🏆' : quiz.right ? '🎉' : '💪') + '</div><h2>' + quiz.right + '개 맞혔어요!</h2>' +
           (en() ? '<p class="big-line">' + (all ? 'Perfect!' : quiz.right ? 'Good job!' : 'Try again!') + '</p>' : '') +
-          '<p class="muted">' + (quiz.coins ? '💰 +' + E.fmt(quiz.coins) : quiz.right ? '동전은 5분에 한 번 받아요.' : '단어장에서 듣고 다시 해 봐요.') + '</p>' +
-          '<div class="row"><button type="button" data-quiz="start">🔁 또 하기</button></div>';
+          '<p class="big-line">' + (quiz.coins ? '💰 +' + E.fmt(quiz.coins) + ' · ⭐ +' + quiz.stars : !quiz.right ? '단어장에서 듣고 다시 해 봐요.' : '연습이었어요. 상금은 ' + U.mmss(waitLeft(d) / 1000) + ' 뒤에!') + '</p>' +
+          (quiz.coins && all ? '<p class="muted">다 맞혀서 별 ' + L.ALL_BONUS + '개를 더 받았어요!</p>' : '') + starsHtml(d) +
+          '<div class="row">' + giftBtn(d) + '<button type="button" data-quiz="start">🔁 또 하기</button></div>';
       }
       var x = quiz.list[quiz.i], listen = x.type === 'listen';
       var ask = listen
@@ -4461,7 +4544,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
         return '<button type="button" class="' + cls + '" data-choice="' + i + '">' + inner + '</button>';
       }).join('');
       var after = quiz.answered == null ? '<p class="q-after">&nbsp;</p>' :
-        '<p class="q-after">' + (x.choices[quiz.answered].en === x.word.en ? '⭕ 딩동댕! ' : '❌ 괜찮아요. 정답은 ') + '<b>' + U.esc(x.word.en) + '</b> ' + x.word.emoji + ' ' + U.esc(x.word.ko) + '</p>';
+        '<p class="q-after">' + (x.choices[quiz.answered].en === x.word.en ? '⭕ 딩동댕! ' : '❌ 괜찮아요. 정답은 ') + '<b>' + U.esc(x.word.en) + '</b> ' + x.word.emoji + ' ' + U.esc(x.word.ko) +
+          (quiz.prize ? ' <span class="q-prize">💰 +' + E.fmt(quiz.prize) + ' ⭐</span>' : '') + '</p>';
       return '<p class="q-count">' + (quiz.i + 1) + ' / ' + quiz.list.length + ' · ⭐ ' + quiz.right + '</p>' + ask +
         '<div class="choices' + (listen ? '' : ' words') + '">' + choices + '</div>' + after;
     }
@@ -4473,19 +4557,17 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     }
     function startQuiz() {
       clearTimeout(quizTimer);
-      quiz = { list: L.quiz(h.st(), 5), i: 0, right: 0, answered: null, coins: 0 };
+      opened = null;
+      quiz = { list: L.quiz(h.st(), 5), i: 0, right: 0, answered: null, coins: 0, stars: 0, prize: 0, paid: waitLeft(data()) <= 0 };
       redraw();
       speakQuestion();
     }
     function nextQuestion() {
       if (!quiz || !showing() || tab !== 'quiz') return;
-      quiz.i++; quiz.answered = null;
+      quiz.i++; quiz.answered = null; quiz.prize = 0;
       if (quiz.i >= quiz.list.length) {
-        var d = data(), st = h.st();
-        if (d && st && Date.now() - (d.quizAt || 0) >= L.QUIZ_WAIT) {
-          quiz.coins = L.quizCoins(E.totalRate(st), quiz.right);
-          if (quiz.coins) { st.coins += quiz.coins; d.quizAt = Date.now(); h.save(); }
-        }
+        var d = data();
+        if (d && quiz.paid && quiz.right === quiz.list.length) { quiz.stars += L.ALL_BONUS; L.addStars(d, L.ALL_BONUS); h.save(); }
         if (quiz.right) U.sfx.mission();
       }
       redraw();
@@ -4496,12 +4578,37 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       var x = quiz.list[quiz.i];
       quiz.answered = i;
       var ok = x.choices[i].en === x.word.en;
-      if (ok) { quiz.right++; U.sfx.correct(); } else U.sfx.wrong();
+      if (ok) { quiz.right++; U.sfx.correct(); reward(); } else U.sfx.wrong();
       redraw();
       var word = x.word.en;
       setTimeout(function () { say(word); }, 350);
       if (ok) event('quiz');
       quizTimer = setTimeout(nextQuestion, ok ? 1600 : 2600);
+    }
+
+    // 맞힌 자리에서 바로 상금과 별(상금을 받는 판은 5분에 한 번)
+    function reward() {
+      var d = data(), st = h.st();
+      if (!quiz.paid || !d || !st) return;
+      if (!quiz.coins) d.quizAt = Date.now();
+      quiz.prize = L.quizCoins(E.totalRate(st), 1);
+      st.coins += quiz.prize;
+      quiz.coins += quiz.prize;
+      quiz.stars += 1;
+      L.addStars(d, 1);
+      h.save();
+    }
+    function openGift() {
+      var d = data(), st = h.st();
+      if (!d || !st || !(d.gifts > 0)) return;
+      clearTimeout(quizTimer);
+      opened = E.englishGift(st);
+      d.gifts -= 1;
+      h.save();
+      U.sfx.gift();
+      redraw(); panel.scrollTop = 0;
+      var line = opened.kind === 'egg' ? E.RARITIES[opened.egg.rarity].en + ' egg' : opened.kind === 'speed' ? 'Speed up' : 'Big prize';
+      setTimeout(function () { say(line); }, 500);
     }
 
     // ---------- 소리 · 영어 설정(멈춤 창) ----------
@@ -4538,9 +4645,11 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       if (b.hasAttribute('data-say')) { hear(b.getAttribute('data-say')); return; }
       if (!panel.classList.contains('dex')) return;
       if (b.hasAttribute('data-tab')) {
-        tab = b.getAttribute('data-tab'); quiz = null; clearTimeout(quizTimer);
+        tab = b.getAttribute('data-tab'); quiz = null; opened = null; clearTimeout(quizTimer);
         U.sfx.click(); redraw(); panel.scrollTop = 0;
       } else if (b.getAttribute('data-quiz') === 'start') startQuiz();
+      else if (b.getAttribute('data-quiz') === 'gift') openGift();
+      else if (b.getAttribute('data-quiz') === 'ok') { opened = null; U.sfx.click(); redraw(); }
       else if (b.hasAttribute('data-choice')) choose(+b.getAttribute('data-choice'));
     });
     missionBtn.addEventListener('click', function () { U.unlock(); open('mission'); });
@@ -4548,7 +4657,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 
     return {
       on: on, en: en, say: say, name: name, card: card, hideCard: hideCard,
-      start: start, event: event, open: open, settingsHtml: settingsHtml, apply: apply
+      start: start, event: event, open: open, tick: tick, ready: isReady, settingsHtml: settingsHtml, apply: apply
     };
   };
 }(typeof globalThis !== 'undefined' ? globalThis : this));
@@ -5132,7 +5241,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     st: function () { return st; }, profile: function () { return profile; }, store: store, view: view,
     writeStore: writeStore, save: save, openModal: openModal, modalOpen: function () { return modalOpen; }, toast: toast, parentOnly: parentOnly
   });
-  function openDex() { learn.open('pets'); }
+  function openDex() { learn.open(learn.ready() ? 'quiz' : 'pets'); }
 
   // 작은 색종이 · 별
   function sparks(x, y, z, n, colors, ch) {
@@ -5161,7 +5270,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     '<li><span>👫</span><div><b>2~4명이 같이 해요</b><br>한 기기에서 <b>👫 같이 → 방 만들기</b>(방 이름 · 비밀번호 4자리), 다른 기기에서 <b>🔍 방 찾기</b> → 방 이름을 누르고 비밀번호를 넣어요(안 보이면 <b>🔑 방 이름 넣기</b>). <b>🏡 우리 집 번호</b>는 처음 한 번만 똑같이 정해요. 알 · 동전 · 펫은 각자 것이에요.</div></li>' +
     '<li><span>🥚</span><div><b>같이 알은 함께 들어요</b><br>연결하면 <b>👫 같이 알</b>이 나타나요. 둘 이상 가까이 가면 「영차!」 — 떨어지지 말고 집까지 가면 <b>든 친구 모두</b> 짝꿍 알과 동전을 받아요. 🐗 멧돼지 아저씨가 덮칠 때 점프!</div></li>' +
     '<li><span>🎁</span><div><b>친구에게 선물해요</b><br>연결한 뒤 <b>👫 → 🎁 선물하기</b>에서 알 · 펫 · 동전을 보내요. 알을 들고 친구 옆에 가면 <b>🎁 알 주기</b> 단추도 나와요. 달리기 기계에 같이 서면 속도가 2배!</div></li>' +
-    '<li><span>🔤</span><div><b>놀면서 영어 단어를 만나요</b><br>알 · 펫 · 장소 이름이 영어로 함께 나와요. 왼쪽에 뜨는 <b>단어 카드</b>를 누르면 읽어 줘요. <b>📖</b> 안에 <b>단어장 · 맞히기 · 미션</b>이 있어요. 음악과 영어는 ⏸에서 끄고 켤 수 있어요.</div></li>' +
+    '<li><span>🔤</span><div><b>놀면서 영어 단어를 만나요</b><br>알 · 펫 · 장소 이름이 영어로 함께 나와요. 왼쪽에 뜨는 <b>단어 카드</b>를 누르면 읽어 줘요. <b>📖</b> 안에 <b>단어장 · 맞히기 · 미션</b>이 있어요. <b>맞히면 💰 상금과 ⭐ 별</b>, 별 10개면 🎁 선물 상자(알 · 속도 · 큰 상금)! 음악은 ⏸에서 끄고 켜요. 영어 설정 끄기는 어른만 돼요.</div></li>' +
     '</ol><p class="muted">⏸ 멈춤(P) · 🔊 소리(M) · 🏠 집으로(H) · 📖 도감(B) · 👁️ 시점(V)</p>';
   function openHelp(first) {
     U.sfx.click();
@@ -5739,6 +5848,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   function updateHud() {
     var pl = st.player, near = guardNear();
     if (stickEl.hidden) stickEl.hidden = lookEl.hidden = false;
+    learn.tick();
     paintSkill(dashBtn, pl.dashCd / E.DASH_CD, !!st.team, false);
     paintSkill(jumpBtn, pl.jumpCd / E.JUMP_CD, false, near);
     paintGive();
