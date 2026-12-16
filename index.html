@@ -9709,11 +9709,14 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  'use strict';
  const T=root.THREE,E=root.EggEngine,M=root.EggModels,legacy=root.EggDraw;
  // 3D를 켤 수 없는 기기(WebGL 없음)나 주소 끝에 ?2d 를 붙이면 예전 2D 그림을 그대로 써요.
- function canWebGL(){try{if(/[?&]2d(=|&|$)/.test((root.location&&root.location.search)||''))return false;const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');if(!gl)return false;const lose=gl.getExtension&&gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext();return true;}catch(e){return false;}}
+ // 가장 낮은 품질에서도 아주 느렸던 기기(오래된 아이패드)도 3일 동안은 2D로 열고, 그 뒤 3D를 다시 해 봐요. ?3d 는 바로 3D.
+ const FLAT_KEY='egg-heist.flat',FLAT_DAYS=3;
+ function canWebGL(){try{const q=(root.location&&root.location.search)||'';if(/[?&]2d(=|&|$)/.test(q))return false;
+  try{if(/[?&]3d(=|&|$)/.test(q))root.localStorage.removeItem(FLAT_KEY);const at=Number(root.localStorage.getItem(FLAT_KEY));if(at&&Date.now()-at<FLAT_DAYS*864e5)return false;}catch(e){}const c=document.createElement('canvas'),gl=c.getContext('webgl2')||c.getContext('webgl');if(!gl)return false;const lose=gl.getExtension&&gl.getExtension('WEBGL_lose_context');if(lose)lose.loseContext();return true;}catch(e){return false;}}
  if(legacy&&legacy.render&&!canWebGL()){root.EggDraw3DOff=true;return;}
  // 화면 품질: 느린 기기(아이패드 등)에서 초당 장면 수가 40 아래로 떨어지면 저절로 한 단계씩 낮춰요.
  // 0 = 최고, 1 = 화면 해상도·그림자 지도 낮춤, 2 = 동물 털·나뭇잎 그림자 끔, 3 = 그림자 끔. 기기별로 기억해요.
- const GFX_KEY='egg-heist.gfx',Q={level:0,t0:0,last:0,frames:0,time:0,fps:0,base:null,baseLevel:0,up:0,failed:{},done:false};
+ const GFX_KEY='egg-heist.gfx',Q={level:0,t0:0,last:0,frames:0,time:0,fps:0,base:null,baseLevel:0,up:0,slow:0,failed:{},done:false,flat:false};
  try{const s=Number(root.localStorage.getItem(GFX_KEY));if(s>=1&&s<=3)Q.level=s|0;}catch(e){}
  root.EggGfx=Q;
  const labels=new Map(),facingLabels=[];
@@ -9899,15 +9902,18 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  }
  function setLevel(n){Q.level=n;try{root.localStorage.setItem(GFX_KEY,String(n));}catch(e){}applyQuality();}
  // 2.5초마다 초당 장면 수를 재요. 처음 4초(그림 준비)와 화면이 멈춘 동안은 빼요.
- // 낮춰도 그대로면(절전 모드처럼 기기가 30번으로 묶은 경우) 원래 단계로 되돌리고 그만 재요.
+ // 낮춰도 그대로 30번 가까이면(절전 모드처럼 기기가 30번으로 묶은 경우) 원래 단계로 되돌리고 그만 재요.
+ // 3단계에서도 20번이 안 되면(두 번 연속) 다음에 켤 때 2D로 열도록 기억해요.
  function measure(){
   const now=root.performance?root.performance.now():Date.now(),dt=now-(Q.last||now);Q.last=now;if(!Q.t0)Q.t0=now;
   if(Q.done||now-Q.t0<4000||dt<=0||dt>250||(root.document&&root.document.hidden))return;
   Q.frames++;Q.time+=dt;if(Q.time<2500)return;
   const fps=Q.frames*1000/Q.time;Q.frames=0;Q.time=0;Q.fps=Math.round(fps);
+  if(fps>=20)Q.slow=0;
   if(fps<40){
    if(Q.level<3){if(Q.base==null){Q.base=fps;Q.baseLevel=Q.level;}Q.failed[Q.level]=true;setLevel(Q.level+1);}
-   else if(Q.base!=null&&fps<Q.base*1.12){setLevel(Q.baseLevel);Q.done=true;}
+   else if(Q.base!=null&&fps>=27&&fps<Q.base*1.12){setLevel(Q.baseLevel);Q.done=true;}
+   else if(fps<20&&++Q.slow>=2){try{root.localStorage.setItem(FLAT_KEY,String(Date.now()));}catch(e){}Q.flat=true;Q.done=true;}
    Q.up=0;return;
   }
   Q.base=null;
