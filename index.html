@@ -10961,6 +10961,75 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
 
 </script>
   <script>
+/* 주소 이사로 넘어온 게임 기록 받기(2026-12-18): 옛 주소(deep-knowledge-frontier.github.io/egg-heist)의 이사 안내 띠를 누르면
+   새 주소 https://eggthief.gereview.org/#heist=<기록> 으로 와요(# 뒤는 서버로 가지 않아요). app.js가 기록을 읽기 전에 여기서 받아 넣어요.
+   - 이 기기(새 주소)에 사람이 없으면 기록을 통째로 넣어요. 있으면 이름으로 맞춰: 없는 사람은 더하고(4명까지),
+     같은 이름은 넘어온 쪽이 더 오래 놀았을 때만 바꿔요.
+   - 놀이 시간 잠금(어른 비밀번호 · 오늘 허락 · 쓴 시간)은 새 주소에 아직 어른 비밀번호가 없을 때만 그대로 가져와요.
+   - 받은 뒤 주소의 # 글은 지워요. 결과는 window.EggMovedIn(안내 띠가 「기록을 가져왔어요」를 보여 줘요). */
+(function (root) {
+  'use strict';
+  var SAVE = 'egg-heist.v1', LOCK = 'egg-heist.lock.v1', TAG = '#heist=', MAX = 4;
+  function decode(hash) {
+    if (!hash || hash.indexOf(TAG) !== 0) return null;
+    var b = hash.slice(TAG.length);
+    if (!/^[A-Za-z0-9_-]+$/.test(b)) return null;
+    try {
+      b = b.replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      var bin = atob(b), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var o = JSON.parse(new TextDecoder().decode(bytes));
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : null;
+    } catch (e) { return null; }
+  }
+  function parse(t) { try { return typeof t === 'string' ? JSON.parse(t) : null; } catch (e) { return null; } }
+  function played(p) { return (p && p.save && +p.save.t) || 0; }
+  function merge(ls, moved) {
+    var out = { profiles: 0, names: [], lock: false };
+    var inc = parse(moved[SAVE]);
+    if (inc && Array.isArray(inc.profiles)) {
+      var incoming = inc.profiles.filter(function (p) { return p && typeof p.name === 'string' && p.name; });
+      var cur = parse(ls.getItem(SAVE));
+      if (!cur || !Array.isArray(cur.profiles) || !cur.profiles.length) {
+        if (incoming.length) {
+          ls.setItem(SAVE, moved[SAVE]);
+          out.profiles = incoming.length;
+          out.names = incoming.map(function (p) { return p.name; });
+        }
+      } else {
+        incoming.forEach(function (p) {
+          var same = null;
+          cur.profiles.forEach(function (c) { if (c && c.name === p.name) same = c; });
+          if (same) {
+            if (played(p) > played(same)) { same.save = p.save; same.updated = Date.now(); out.profiles++; out.names.push(p.name); }
+          } else if (cur.profiles.length < MAX) {
+            cur.profiles.push(p); out.profiles++; out.names.push(p.name);
+          }
+        });
+        if (out.profiles) ls.setItem(SAVE, JSON.stringify(cur));
+      }
+    }
+    var lk = moved[LOCK];
+    if (parse(lk)) {
+      var curL = parse(ls.getItem(LOCK));
+      if (!curL || curL.pin == null) { ls.setItem(LOCK, lk); out.lock = true; }
+    }
+    return out;
+  }
+  root.EggMovedImport = { decode: decode, merge: merge };
+  try {
+    var loc = root.location;
+    if (loc && loc.hash && loc.hash.indexOf(TAG) === 0) {
+      var moved = decode(loc.hash);
+      if (moved && root.localStorage) root.EggMovedIn = merge(root.localStorage, moved);
+      try { root.history.replaceState(null, '', loc.pathname + loc.search); } catch (e) {}
+    }
+  } catch (e) {}
+}(typeof window !== 'undefined' ? window : globalThis));
+
+</script>
+<script>
 /* 알 훔치기 대작전 — 화면 · 조작 · 창 · 저장 */
 (function () {
   'use strict';
@@ -13091,6 +13160,130 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     }).catch(function () {});
   });
 }
+</script>
+<script>
+/* 주소 이사 안내(2026-12-17 · 12-18).
+   ① eggthief.gereview.org 는 원래 「살금살금 영어」 주소였어요. 이제 이 게임이 열리고 영어는 eggenedu.gereview.org 로 옮겼어요.
+      이 주소의 기기 저장에 영어 기록(egg-thief:v1)이 남아 있으면 「영어 하러 가기」 띠 → 영어 기록을 # 뒤에 붙여 새 영어 주소로
+      (받는 쪽: egg-thief/src/moved.ts).
+   ② 이 게임의 옛 주소(deep-knowledge-frontier.github.io/egg-heist)에서 사람 기록이 있으면 「새 주소에서 하기」 띠 → 게임 기록과
+      놀이 시간 잠금을 # 뒤에 붙여 https://eggthief.gereview.org 로(받는 쪽: js/moved-import.js). 띠는 처음 화면에서만 보여요.
+   ③ 새 주소에서 기록을 받았으면 「✅ 옛 주소의 기록을 가져왔어요」를 잠깐 보여 줘요.
+   # 뒤는 서버로 가지 않아요. 게임 규칙 · 저장 · 잠금은 여기서 바꾸지 않아요. */
+(function (root) {
+  'use strict';
+  var EN = 'https://eggenedu.gereview.org/', GAME = 'https://eggthief.gereview.org/', OLD_HOST = 'deep-knowledge-frontier.github.io';
+  var HIDE = 'egg-heist.moved-hide.';
+  function englishRecords(ls) {
+    try {
+      ls = ls || root.localStorage;
+      if (!ls || !ls.getItem('egg-thief:v1')) return null;
+      var out = {};
+      for (var i = 0; i < ls.length; i++) {
+        var k = ls.key(i);
+        if (k && k.indexOf('egg-thief:') === 0 && k !== 'egg-thief:probe') out[k] = ls.getItem(k);
+      }
+      return out;
+    } catch (e) { return null; }
+  }
+  function gameRecords(ls) {
+    try {
+      ls = ls || root.localStorage;
+      var save = ls && ls.getItem('egg-heist.v1'), s = save && JSON.parse(save);
+      if (!s || !Array.isArray(s.profiles) || !s.profiles.length) return null;
+      var out = { 'egg-heist.v1': save }, lock = ls.getItem('egg-heist.lock.v1');
+      if (lock) out['egg-heist.lock.v1'] = lock;
+      return out;
+    } catch (e) { return null; }
+  }
+  function encode(obj) {
+    var bytes = new TextEncoder().encode(JSON.stringify(obj)), bin = '';
+    for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function link(rec) { return linkTo(EN, '#move=', rec); }
+  function linkTo(base, tag, rec) {
+    try { var code = encode(rec); if (code.length < 1500000) return base + tag + code; } catch (e) {}
+    return base;
+  }
+  function hidden(kind) { try { return root.sessionStorage.getItem(HIDE + kind) === '1'; } catch (e) { return false; } }
+  function banner(kind, html, label, href, sub, color) {
+    var id = 'movedNotice-' + kind;
+    if (document.getElementById(id) || hidden(kind)) return null;
+    var stack = document.getElementById('movedNotices');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'movedNotices';
+      stack.style.cssText = 'position:fixed;z-index:2147483000;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);' +
+        'width:min(94vw,560px);display:flex;flex-direction:column;gap:8px;pointer-events:none';
+      document.body.appendChild(stack);
+    }
+    var bar = document.createElement('div');
+    bar.id = id;
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:relative;pointer-events:auto;box-sizing:border-box;padding:12px 44px 12px 16px;border-radius:16px;background:' + (color || '#fff6d8') + ';color:#3b2f1c;' +
+      'border:2px solid #d9b85c;box-shadow:0 6px 24px rgba(0,0,0,.25);font:600 17px/1.45 "Malgun Gothic",system-ui,sans-serif;text-align:center';
+    var text = document.createElement('div');
+    text.innerHTML = html;
+    bar.appendChild(text);
+    if (label) {
+      var go = document.createElement('a');
+      go.href = typeof href === 'function' ? href() : href;
+      if (typeof href === 'function') go.addEventListener('click', function () { go.href = href(); });   // 누르는 순간의 기록으로
+      go.target = '_blank';
+      go.rel = 'noopener';
+      go.textContent = label;
+      go.style.cssText = 'display:inline-block;margin-top:8px;padding:9px 16px;border-radius:12px;background:#3d7a4a;color:#fff;text-decoration:none;font-weight:700';
+      bar.appendChild(go);
+    }
+    if (sub) {
+      var s = document.createElement('div');
+      s.textContent = sub;
+      s.style.cssText = 'margin-top:6px;font-size:14px;font-weight:500;opacity:.8';
+      bar.appendChild(s);
+    }
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', '안내 닫기');
+    close.textContent = '✕';
+    close.style.cssText = 'position:absolute;right:8px;top:8px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;font-size:18px;color:#6b5a38;cursor:pointer';
+    close.addEventListener('click', function () {
+      try { root.sessionStorage.setItem(HIDE + kind, '1'); } catch (e) {}
+      bar.remove();
+    });
+    bar.appendChild(close);
+    stack.appendChild(bar);
+    return bar;
+  }
+  // 게임 이사 띠는 처음 화면(#title)이 보일 때만: 놀이 중에는 숨겨요
+  function followTitle(bar) {
+    var title = document.getElementById('title');
+    if (!bar || !title) return;
+    function sync() { bar.style.display = title.hidden ? 'none' : ''; }
+    sync();
+    if (root.MutationObserver) new MutationObserver(sync).observe(title, { attributes: true, attributeFilter: ['hidden'] });
+  }
+  function show() {
+    var en = englishRecords();
+    if (en) banner('en', '📚 <b>살금살금 영어</b>는 새 주소로 이사했어요!', '영어 하러 가기 → (기록도 같이 가요)', link(en), '새 주소: eggenedu.gereview.org');
+    var host = root.location && root.location.hostname;
+    if (host === OLD_HOST && gameRecords()) {
+      followTitle(banner('game', '🥚 <b>알 훔치기</b>가 새 주소로 이사했어요!', '새 주소에서 하기 → (기록도 같이 가요)',
+        function () { return linkTo(GAME, '#heist=', gameRecords() || {}); }, '새 주소: eggthief.gereview.org'));
+    }
+    var got = root.EggMovedIn;
+    if (got && got.profiles) {
+      var bar = banner('got', '✅ 옛 주소의 기록을 가져왔어요! <b>' + got.names.map(function (n) { return String(n).replace(/[&<>"]/g, ''); }).join(' · ') + '</b>', null, null,
+        got.lock ? '어른 허락과 오늘 남은 놀이 시간도 그대로 왔어요.' : null, '#e3f4de');
+      if (bar) setTimeout(function () { bar.remove(); }, 8000);
+    }
+  }
+  root.EggMoved = { englishRecords: englishRecords, gameRecords: gameRecords, encode: encode, link: link, linkTo: linkTo, show: show };
+  if (root.document && root.document.addEventListener) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  }
+}(typeof window !== 'undefined' ? window : globalThis));
+
 </script>
 </body>
 </html>
