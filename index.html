@@ -10243,7 +10243,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  function caption(id,str,x,y,h,width){let o=labels.get(id);if(!o||o.userData.text!==str){if(o){scene.remove(o);o.geometry.dispose();o.material.map.dispose();o.material.dispose();}o=label(str,width||2.5);o.userData.text=str;labels.set(id,o);scene.add(o);}place(o,x,y,h);o.visible=true;facingLabels.push(o);}
  function mutation(g,mut){g.userData.mutation=mut;if(!mut)return;g.traverse(o=>{if(!o.isMesh)return;o.material=o.material.clone();o.material.color.set(mut===1?'#c9aa5e':'#a6a5ce');o.material.metalness=mut===1?.65:.18;o.material.roughness=.4;});}
  // face: 정해 둔 쪽(라디안)을 보게 해요 — 너구리는 늘 화면 앞쪽(2026-12-18). 없으면 움직이는 쪽을 봐요
- function follow(o,x,y,z,time,moving,options,face){const prev=o.userData.previous,dt=prev?time-prev.time:0,dist=prev?Math.hypot(x-prev.x,y-prev.y):0,ease=dt>0&&dt<.2?1-Math.exp(-dt*14):1;place(o,x,y,z);if(face!=null){o.rotation.y=face;}else if(prev&&dist>.001){const angle=Math.atan2(x-prev.x,y-prev.y),delta=Math.atan2(Math.sin(angle-o.rotation.y),Math.cos(angle-o.rotation.y));o.rotation.y+=delta*ease;}o.userData.previous={x,y,time};const speed=dt>0&&dt<.2&&dist<5?dist/dt:undefined;M.animate(o,time,moving,Object.assign({speed,airborne:z>.08},options));}
+ // 동물 모양은 머리가 -z 쪽이고 place()는 z = -y 라서, 땅 위 방향 (dx, dy)를 보려면 rotation.y = atan2(-dx, dy) — face(화면 방향 yaw)는 -face (2026-12-18: 전에는 좌우가 거울처럼 뒤집혀 둘러보면 너구리가 반대로 돌았어요)
+ function follow(o,x,y,z,time,moving,options,face){const prev=o.userData.previous,dt=prev?time-prev.time:0,dist=prev?Math.hypot(x-prev.x,y-prev.y):0,ease=dt>0&&dt<.2?1-Math.exp(-dt*14):1;place(o,x,y,z);if(face!=null){o.rotation.y=-face;}else if(prev&&dist>.001){const angle=Math.atan2(prev.x-x,y-prev.y),delta=Math.atan2(Math.sin(angle-o.rotation.y),Math.cos(angle-o.rotation.y));o.rotation.y+=delta*ease;}o.userData.previous={x,y,time};const speed=dt>0&&dt<.2&&dist<5?dist/dt:undefined;M.animate(o,time,moving,Object.assign({speed,airborne:z>.08},options));}
  function sync(st,v){
   const p=st.player,t=v.time||0,near=E.zoneAt(p.y),night=E.nightAmount(st.t),fp=v.mode===1&&!p.fly;
   for(let k=0;k<E.ZONES.length;k++)if(Math.abs((E.zoneStart(k)+E.zoneEnd(k))/2-p.y)<75)zone(k);
@@ -10328,7 +10329,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  }
  function worldToScreen(v,x,y,h){if(!v._camera)return null;const q=new T.Vector3(x,h||0,-y).project(v._camera);if(q.z>1||q.z<-1)return null;return {x:(q.x+1)/2*v.w,y:(1-q.y)/2*v.h};}
  function screenToWorld(v,x,y){if(!v._camera)return {x:-999,y:-999};const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(x/v.w*2-1,1-y/v.h*2),v._camera);const p=new T.Vector3();if(!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p))return {x:-999,y:-999};return {x:p.x,y:-p.z};}
- root.EggDraw={createContext,render,layout:v=>{v.T=Math.min(v.w,v.h)/19;},clearCache:()=>{},camTarget:(v,s)=>({x:s.player.x,y:s.player.y+1}),screenToWorld,worldToScreen,drawEggOn:legacy.drawEggOn,
+ root.EggDraw={createContext,render,layout:v=>{v.T=Math.min(v.w,v.h)/19;},clearCache:()=>{},camTarget:(v,s)=>{const yw=v.yaw||0;return{x:s.player.x+Math.sin(yw),y:s.player.y+Math.cos(yw)};},screenToWorld,worldToScreen,drawEggOn:legacy.drawEggOn,
   diagnostics:()=>({renderer:'WebGL / Three.js r'+T.REVISION,models:objects.size,areas:areas.size,triangles:renderers[0]?renderers[0].info.render.triangles:0,calls:renderers[0]?renderers[0].info.render.calls:0,billboardAnimals:0,quality:Q.level,fps:Q.fps}),
   // 단위 검사에서 사용할 공개 모형·장면(실제 놀이 규칙에는 쓰지 않아요).
   scene,modelFactory:M.animal};
