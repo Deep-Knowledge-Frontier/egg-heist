@@ -259,6 +259,12 @@ button:active { transform: translateY(2px); }
 .lock-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .panel .lock-grid button { font-size: 20px; }
 .lock-grid.three { grid-template-columns: repeat(3, 1fr); }
+/* 💾 기록 되돌리기(어른 메뉴) */
+.backup-box { margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: #fff8e6; border: 2px solid #ecd39a; text-align: left; }
+.backup-box b { font-size: 17px; }
+.backup-box small { color: #7a6440; margin-left: 4px; }
+.backup-box ul { margin: 6px 0 8px; padding-left: 20px; font-size: 15px; line-height: 1.5; }
+.panel .backup-box button { width: 100%; font-size: 16px; }
 .panel .lock-grid.three button { font-size: 18px; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .lock-ask { margin: 8px 0 0; font-size: 17px; font-weight: 800; }
 .lock-ask b { font: 900 30px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 4px; color: #5a3418; }
@@ -977,7 +983,146 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     return { x: clamp(cx, a, b), y: f.y - dir * ROUTE_STEP };
   }
   function guardHome(k) { return { x: GUARD_HOME[0], y: zoneStart(k) + GUARD_HOME[1] }; }
-  function slotPos(i) { return { x: 2.4 + (i % 4) * 2.75, y: 6.4 + Math.floor(i / 4) * 3.1 }; }
+  // 펫 자리(알이 깨어나고 펫이 밤에 자는 둥근 판)는 펫 놀이터 울타리 안에 있어요
+  function slotPos(i) { return { x: 1.6 + (i % 4) * 2.45, y: 6.4 + Math.floor(i / 4) * 3.1 }; }
+
+  // ---------- 펫 놀이터(울타리) ----------
+  // 깨어난 펫은 마당 왼쪽 울타리 안을 자유롭게 돌아다녀요(사용자 아이 요청, 12-18).
+  // 오른쪽(길 쪽)에 문이 있어 살금이도 들어갈 수 있어요. 펫은 울타리 밖으로 나가지 않아요.
+  var PEN = { x0: 0.35, x1: 10.1, y0: 3.6, y1: 15.4, door: [6.75, 9.15] };   // 문은 오른쪽 울타리(x1)의 y 범위
+  var PEN_HALF = 0.08;                      // 울타리 두께의 반
+  var PEN_WALLS = [                         // [x 왼쪽, x 오른쪽, y 아래, y 위] 네모 벽
+    [PEN.x0 - PEN_HALF, PEN.x0 + PEN_HALF, PEN.y0 - PEN_HALF, PEN.y1 + PEN_HALF],
+    [PEN.x0 - PEN_HALF, PEN.x1 + PEN_HALF, PEN.y0 - PEN_HALF, PEN.y0 + PEN_HALF],
+    [PEN.x0 - PEN_HALF, PEN.x1 + PEN_HALF, PEN.y1 - PEN_HALF, PEN.y1 + PEN_HALF],
+    [PEN.x1 - PEN_HALF, PEN.x1 + PEN_HALF, PEN.y0 - PEN_HALF, PEN.door[0]],
+    [PEN.x1 - PEN_HALF, PEN.x1 + PEN_HALF, PEN.door[1], PEN.y1 + PEN_HALF]
+  ];
+  // (x0, y0)에서 (x1, y1)로 걸을 때 놀이터 울타리에 막히면 어디까지 가는지. 옆으로는 미끄러져요
+  function penMove(x0, y0, x1, y1) {
+    var R = PLAYER_R, x = x1, y = y1, hitDoor = false, i, w;
+    for (i = 0; i < PEN_WALLS.length; i++) {
+      w = PEN_WALLS[i];
+      if (!(y0 > w[2] - R && y0 < w[3] + R)) continue;
+      var a = w[0] - R, b = w[1] + R;
+      if (x0 <= a && x > a) { x = a; hitDoor = hitDoor || i >= 3; }
+      else if (x0 >= b && x < b) { x = b; hitDoor = hitDoor || i >= 3; }
+    }
+    // 문 기둥에 살짝 걸리면 문 쪽으로 밀어 줘요(엄지로 대충 가도 들어가게)
+    var lo = PEN.door[0] + R, hi = PEN.door[1] - R;
+    if (hitDoor && y0 > lo - POST_HELP && y0 < hi + POST_HELP && (y0 < lo || y0 > hi)) {
+      var push = Math.abs(x1 - x0);
+      y1 = y0 < lo ? Math.min(lo, y0 + push) : Math.max(hi, y0 - push);
+      y = y1;
+    }
+    for (i = 0; i < PEN_WALLS.length; i++) {
+      w = PEN_WALLS[i];
+      if (!(x > w[0] - R && x < w[1] + R)) continue;
+      var c = w[2] - R, d = w[3] + R;
+      if (y0 <= c && y > c) y = c;
+      else if (y0 >= d && y < d) y = d;
+    }
+    return { x: x, y: y, blocked: x !== x1 || y !== y1 };
+  }
+  // 점프 · 날기로 울타리 위에 내려앉으면 가까운 쪽으로 비켜 줘요
+  function unstickPen(p) {
+    var R = PLAYER_R;
+    for (var i = 0; i < PEN_WALLS.length; i++) {
+      var w = PEN_WALLS[i], a = w[0] - R, b = w[1] + R, c = w[2] - R, d = w[3] + R;
+      if (!(p.x > a && p.x < b && p.y > c && p.y < d)) continue;
+      var m = [p.x - a, b - p.x, p.y - c, d - p.y], k = m.indexOf(Math.min.apply(null, m));
+      if (k === 0) p.x = a; else if (k === 1) p.x = b; else if (k === 2) p.y = c; else p.y = d;
+    }
+  }
+  function inPen(p) { return p.x > PEN.x0 && p.x < PEN.x1 && p.y > PEN.y0 && p.y < PEN.y1; }
+
+  // 펫이 돌아다니는 모습(화면용 · 저장 안 해요). 불러오면 자기 자리에서 시작해요
+  var PET_EDGE = 0.6;                       // 울타리에서 이만큼 안쪽으로만 다녀요
+  var PET_REST = 2.5;                       // 막 깨어난 펫은 자기 자리에서 이만큼(초) 쉬었다가 나가요
+  var PET_TURN = 4;                         // 몸을 돌리는 빠르기(라디안/초)
+  var PET_LOOK = 2.2;                       // 살금이가 이만큼 가까이 오면 쉬던 펫이 살금이를 쳐다봐요
+  function petRand(r) { r.n = (r.n + 1) | 0; var v = Math.sin(r.id * 12.9898 + r.n * 78.233) * 43758.5453; return v - Math.floor(v); }
+  function petBody(pet) { return 0.36 + 0.06 * pet.rarity + 0.07 * pet.size; }      // 펫끼리 떨어지는 몸 반지름
+  function petWalk(pet) { return (0.5 + 0.12 * pet.rarity) * (1 + 0.08 * pet.size); } // 걷는 빠르기(칸/초)
+  function turnTo(h, want, most) {
+    var d = Math.atan2(Math.sin(want - h), Math.cos(want - h));
+    return { h: h + clamp(d, -most, most), d: d };
+  }
+  function roamPets(st, dt) {
+    if (!st.roam) st.roam = [];
+    var night = isNight(st.t), p = st.player, i, j, r, s, pet;
+    var lx = PEN.x0 + PET_EDGE, hx = PEN.x1 - PET_EDGE, ly = PEN.y0 + PET_EDGE, hy = PEN.y1 - PET_EDGE;
+    var list = [];
+    for (i = 0; i < MAX_SLOTS; i++) {
+      s = st.slots[i];
+      pet = s && i < st.slotCount ? s.pet : null;
+      if (!pet) { st.roam[i] = null; continue; }
+      r = st.roam[i];
+      var home = slotPos(i);
+      if (!r || r.id !== pet.id) {
+        r = st.roam[i] = { id: pet.id, x: home.x, y: home.y, h: Math.PI, v: 0, tx: null, ty: null, wait: PET_REST, walk: 0, sleep: night, n: 0, pace: 1 };
+        r.pace = 0.85 + 0.3 * petRand(r);
+        r.h = petRand(r) * Math.PI * 2;
+      }
+      list.push({ r: r, pet: pet, i: i });
+      var want = 0, goal = null;
+      if (night && r.wait <= 0) goal = home;
+      if (!night && r.sleep) { r.sleep = false; r.wait = 0.5 + 3.5 * petRand(r); r.tx = null; }   // 아침: 하나씩 일어나요
+      if (r.wait > 0) {
+        r.wait -= dt;
+        if (!r.sleep && Math.hypot(p.x - r.x, p.y - r.y) < PET_LOOK) r.h = turnTo(r.h, Math.atan2(p.x - r.x, p.y - r.y), PET_TURN * dt).h;
+      } else if (!goal && !r.sleep) {
+        if (r.tx == null) {                    // 다음에 갈 곳: 지금 자리에서 1.5~5칸
+          var a = petRand(r) * Math.PI * 2, far = 1.5 + 3.5 * petRand(r);
+          r.tx = clamp(r.x + Math.sin(a) * far, lx, hx); r.ty = clamp(r.y + Math.cos(a) * far, ly, hy); r.walk = 0;
+        }
+        goal = { x: r.tx, y: r.ty };
+      }
+      if (goal && !r.sleep) {
+        var gx = goal.x - r.x, gy = goal.y - r.y, gd = Math.hypot(gx, gy);
+        if (gd < 0.15 || r.walk > 14) {        // 다 왔어요(또는 막혀서 그만): 잠깐 쉬거나, 밤이면 자요
+          r.tx = null; r.walk = 0;
+          if (night && goal === home) { r.x = home.x; r.y = home.y; r.sleep = true; }
+          else r.wait = 1.5 + 5 * petRand(r);
+        } else {
+          r.walk += dt;
+          var tt = turnTo(r.h, Math.atan2(gx, gy), PET_TURN * dt);
+          r.h = tt.h;
+          want = petWalk(pet) * r.pace * (night ? 1.2 : 1) * Math.max(0.25, Math.cos(tt.d)) * Math.min(1, 0.35 + gd / 0.8);
+        }
+      }
+      r.v += (want - r.v) * Math.min(1, dt * 5);
+      if (r.v < 0.02 && want === 0) r.v = 0;
+      r.x += Math.sin(r.h) * r.v * dt; r.y += Math.cos(r.h) * r.v * dt;
+    }
+    // 서로 부딪히지 않게 비켜요(자는 펫은 그대로), 살금이가 오면 옆으로 비켜요
+    for (i = 0; i < list.length; i++) {
+      var A = list[i], ra = petBody(A.pet);
+      for (j = i + 1; j < list.length; j++) {
+        var B = list[j], dx = B.r.x - A.r.x, dy = B.r.y - A.r.y, dd = Math.hypot(dx, dy), need = ra + petBody(B.pet);
+        if (dd >= need || (A.r.sleep && B.r.sleep)) continue;
+        if (dd < 1e-6) { dx = 1; dy = 0; dd = 1; }
+        var over = need - dd, wa = A.r.sleep ? 0 : B.r.sleep ? 1 : 0.5;
+        A.r.x -= dx / dd * over * wa; A.r.y -= dy / dd * over * wa;
+        B.r.x += dx / dd * over * (1 - wa); B.r.y += dy / dd * over * (1 - wa);
+      }
+      if (!A.r.sleep && !p.fly) {
+        var px = A.r.x - p.x, py = A.r.y - p.y, pd = Math.hypot(px, py), pn = ra + PLAYER_R;
+        if (pd < pn && pd > 1e-6) { A.r.x += px / pd * (pn - pd); A.r.y += py / pd * (pn - pd); }
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      r = list[i].r;
+      if (!r.sleep) { r.x = clamp(r.x, lx, hx); r.y = clamp(r.y, ly, hy); }
+    }
+  }
+  // i번 자리 펫이 지금 있는 곳 { x, y, h(바라보는 쪽), v(걷는 빠르기), sleep }
+  function petAt(st, i) {
+    var r = st.roam && st.roam[i], s = st.slots[i];
+    if (r && s && s.pet && r.id === s.pet.id) return r;
+    var h = slotPos(i);
+    return { x: h.x, y: h.y, h: Math.PI, v: 0, sleep: isNight(st.t) };
+  }
   function inTread(p) {
     return p.x >= TREAD.x && p.x <= TREAD.x + TREAD.w && p.y >= TREAD.y && p.y <= TREAD.y + TREAD.h;
   }
@@ -1085,7 +1230,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   function makePet(st, egg) {
     var r = rand(st), ch = mutationChance(st);
     var mut = r < ch.rainbow ? 2 : r < ch.rainbow + ch.gold ? 1 : 0;
-    if (egg.mut >= 0 && egg.mut < MUTATIONS.length) mut = egg.mut;   // 짝꿍 알은 색이 정해져 있어요
+    if (idx(egg.mut, MUTATIONS.length)) mut = egg.mut;   // 짝꿍 알은 색이 정해져 있어요(정수 0~2만 — null · 글자는 아니에요)
     st.petSeq += 1;
     var pet = { id: st.petSeq, zone: egg.zone, rarity: egg.rarity, size: egg.size, mut: mut };
     pet.rate = petRate(pet);
@@ -1171,6 +1316,11 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       nx = q.x; ny = q.y;
       if (q.blocked && !st.cd.fence) { ev.push({ type: 'fence' }); st.cd.fence = 8; }
       if (q.blocked && Math.abs(my) > Math.abs(mx)) nx = postHelp(p.x, p.y, nx, my, sp * dt);
+      if (p.y < BASE_TOP + 1) {
+        var pq = penMove(p.x, p.y, nx, ny);
+        if (pq.blocked && !st.cd.fence) { ev.push({ type: 'fence', pen: true }); st.cd.fence = 8; }
+        nx = pq.x; ny = pq.y;
+      }
     }
     ny = gateClampY(st, p.y, ny, ev);
     ny = nightClampY(st, p.y, ny, ev);
@@ -1427,7 +1577,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     tickMoves(st.player, dt);
     movePlayer(st, dt, input, ev);
     var p = st.player;
-    if (!p.fly && !(p.air > 0)) unstickFence(p);
+    if (!p.fly && !(p.air > 0)) { unstickFence(p); if (p.y < BASE_TOP) unstickPen(p); }
 
     st.onTread = !p.fly && inTread(p);
     if (st.onTread) st.speed += treadGain(st.treadLv) * (st.buddy ? BUDDY_TREAD : 1) * dt;
@@ -1454,6 +1604,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
         if (s.egg.left <= 0) hatchSlot(st, i, ev);
       }
     }
+    roamPets(st, dt);
 
     st.coins += totalRate(st) * dt;
     if (st.giftT > 0) st.giftT = Math.max(0, st.giftT - dt);
@@ -1478,7 +1629,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     if (p.y >= BASE_TOP) return -1;
     for (var i = 0; i < st.slotCount; i++) {
       if (!st.slots[i].pet) continue;
-      var d = dist(p, slotPos(i));
+      var d = dist(p, petAt(st, i));
       if (d <= bd) { bd = d; best = i; }
     }
     return best;
@@ -1681,7 +1832,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       if (at < 0) return { ok: false, why: 'full' };
       st.eggSeq += 1;
       var egg = { id: st.eggSeq, zone: Math.floor(g.egg.zone), rarity: Math.floor(g.egg.rarity), size: Math.floor(g.egg.size) };
-      if (MUTATIONS[g.egg.mut]) egg.mut = Math.floor(g.egg.mut);
+      if (idx(g.egg.mut, MUTATIONS.length)) egg.mut = g.egg.mut;   // 'length' 같은 글자로 기록을 망가뜨리지 못하게(12-18 보안 점검)
       var ht = hatchTime(st, egg);
       st.slots[at].egg = { egg: egg, left: ht, total: ht };
       return { ok: true, kind: 'egg', egg: egg, slot: at };
@@ -1739,7 +1890,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   // ---------- 저장 · 이어하기 ----------
   function serialize(st, now) {
     var copy = JSON.parse(JSON.stringify(st));
-    delete copy.team; delete copy.buddy; delete copy.giftHold;      // 같이 하는 동안에만 있는 표시
+    delete copy.team; delete copy.buddy; delete copy.giftHold; delete copy.roam;      // 같이 하는 동안에만 있는 표시
     var f = copy.player && copy.player.fly;
     if (f) { copy.player.x = f.x1; copy.player.y = f.y1; copy.player.fly = null; }   // 날아가던 중이면 내려앉은 것으로
     copy.savedAt = typeof now === 'number' ? now : Date.now();
@@ -1747,11 +1898,17 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   }
 
   function num(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }
+  // 번호는 0 이상 n 미만의 정수만(null · 글자 · 소수는 아니에요 — null >= 0 이 참이라 예전에는 지나갔어요)
+  function idx(v, n) { return typeof v === 'number' && Math.floor(v) === v && v >= 0 && v < n; }
   function okEgg(e) {
-    return e && typeof e === 'object' && e.zone >= 0 && e.zone < ZONE_COUNT &&
-      e.rarity >= 0 && e.rarity < RARITIES.length && e.size >= 0 && e.size < SIZES.length;
+    return !!e && typeof e === 'object' && idx(e.zone, ZONE_COUNT) && idx(e.rarity, RARITIES.length) && idx(e.size, SIZES.length);
   }
-  function okPet(pet) { return okEgg(pet) && pet.mut >= 0 && pet.mut < MUTATIONS.length; }
+  function okPet(pet) { return okEgg(pet) && idx(pet.mut, MUTATIONS.length); }
+  function cleanEgg(e) {
+    var c = { id: num(e.id, 0), zone: e.zone, rarity: e.rarity, size: e.size };
+    if (idx(e.mut, MUTATIONS.length)) c.mut = e.mut;
+    return c;
+  }
 
   // 저장한 것을 불러와요. 자리를 비운 동안(최대 30분) 번 동전과 부화도 쳐 줘요.
   function restore(data, now) {
@@ -1784,14 +1941,13 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     if (Array.isArray(data.slots)) {
       for (i = 0; i < MAX_SLOTS && i < data.slots.length; i++) {
         var s = data.slots[i] || {};
-        if (okPet(s.pet)) {
-          var pet = { id: num(s.pet.id, 0), zone: s.pet.zone, rarity: s.pet.rarity, size: s.pet.size, mut: s.pet.mut };
+        if (okEgg(s.pet)) {               // 색(mut)이 망가진 펫은 보통 색으로 살려요
+          var pet = { id: num(s.pet.id, 0), zone: s.pet.zone, rarity: s.pet.rarity, size: s.pet.size, mut: idx(s.pet.mut, MUTATIONS.length) ? s.pet.mut : 0 };
           pet.rate = petRate(pet);
           st.slots[i].pet = pet;
         } else if (s.egg && okEgg(s.egg.egg)) {
           var tot = Math.max(0.1, num(s.egg.total, 1));
-          var eg = s.egg.egg;
-          if (eg.mut != null && !(eg.mut >= 0 && eg.mut < MUTATIONS.length && eg.mut === Math.floor(eg.mut))) delete eg.mut;
+          var eg = cleanEgg(s.egg.egg);
           st.slots[i].egg = { egg: eg, left: clamp(num(s.egg.left, tot), 0, tot), total: tot };
         }
       }
@@ -1802,14 +1958,14 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
         if (!z || !Array.isArray(z.nests)) continue;
         for (i = 0; i < NEST_SPOTS.length && i < z.nests.length; i++) {
           var n = z.nests[i];
-          if (n && okEgg(n.egg) && n.egg.zone === k) st.zones[k].nests[i].egg = n.egg;
+          if (n && okEgg(n.egg) && n.egg.zone === k) st.zones[k].nests[i].egg = cleanEgg(n.egg);
         }
       }
     }
     // 들고 있던 알은 둥지로 돌려놓고 우리 집에서 시작해요
     var pc = data.player && data.player.carry;
-    if (pc && okEgg(pc.egg) && pc.zone === pc.egg.zone && pc.nest >= 0 && pc.nest < NEST_SPOTS.length) {
-      st.zones[pc.zone].nests[pc.nest].egg = pc.egg;
+    if (pc && okEgg(pc.egg) && pc.zone === pc.egg.zone && idx(pc.nest, NEST_SPOTS.length)) {
+      st.zones[pc.zone].nests[pc.nest].egg = cleanEgg(pc.egg);
     }
     // 빈 둥지는 새 알로 채워요
     for (k = 0; k < ZONE_COUNT; k++) {
@@ -1994,7 +2150,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     FLY_TIME: FLY_TIME, FLY_HEIGHT: FLY_HEIGHT, flyHeight: flyHeight, moveSpeed: moveSpeed, playerSpeed: playerSpeed, guardSpeed: guardSpeed, gateSpeed: gateSpeed,
     zoneStart: zoneStart, zoneEnd: zoneEnd, zoneAt: zoneAt, leash: leash, safeLine: safeLine,
     sleepRange: sleepRange, stirTime: stirTime, lookTime: lookTime, PET_COUNT: ZONE_COUNT * RARITIES.length,
-    nestPos: nestPos, guardHome: guardHome, slotPos: slotPos, inTread: inTread, treadGain: treadGain,
+    nestPos: nestPos, guardHome: guardHome, slotPos: slotPos, PEN: PEN, penMove: penMove, inPen: inPen, petAt: petAt, inTread: inTread, treadGain: treadGain,
     species: species, speciesId: speciesId, petRate: petRate, hatchTime: hatchTime, totalRate: totalRate,
     giftAmount: giftAmount, freeSlot: freeSlot, nearestEgg: nearestEgg, rollEgg: rollEgg, makePet: makePet,
     fmt: fmt
@@ -9876,7 +10032,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
    list.forEach(o=>o.parent.remove(o));parent.add(merged);
   }
  }
- function label(str,w){const c=document.createElement('canvas');c.width=768;c.height=128;const g=c.getContext('2d');g.fillStyle='#e5dcc5';g.fillRect(0,0,768,128);g.strokeStyle='#736246';g.lineWidth=10;g.strokeRect(5,5,758,118);g.fillStyle='#273b30';g.font='bold 42px "Malgun Gothic",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(str,384,65,735);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});return new T.Mesh(new T.PlaneGeometry(w,w/6),mat);}
+ function label(str,w,fs){const c=document.createElement('canvas');c.width=768;c.height=128;const g=c.getContext('2d');g.fillStyle='#e5dcc5';g.fillRect(0,0,768,128);g.strokeStyle='#736246';g.lineWidth=10;g.strokeRect(5,5,758,118);g.fillStyle='#273b30';g.font='bold '+(fs||42)+'px "Malgun Gothic",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(str,384,65,735);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map:tex,side:T.DoubleSide});return new T.Mesh(new T.PlaneGeometry(w,w/6),mat);}
  function gate(parent,y,k){
   const g=new T.Group();g.userData.keepSeparate=true;add(parent,g,12,y);M.block(g,[-3,1.65,0],[.34,3.3,.34],wood);M.block(g,[3,1.65,0],[.34,3.3,.34],wood);M.block(g,[0,3.12,0],[6.5,.3,.4],darkWood);
   const text=k<0?'살금이네 집':E.ZONES[k].name+' · 속도 '+E.fmt(E.ZONES[k].req);const sign=label(text,4.7);sign.position.set(0,2.7,.24);g.add(sign);
@@ -9935,9 +10091,26 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   for(let i=0;i<16;i++)M.ell(g,[-1.1+(i%8)*.31,1.15,-.2+Math.floor(i/8)*.38],[.13,.12,.13],i%3?'#8f9c4d':'#a75f38','shell');
  }
  function chest(parent){const g=new T.Group();add(parent,g,E.GIFT.x,E.GIFT.y);M.block(g,[0,.36,0],[1.1,.65,.7],wood);const lid=M.mesh(g,new T.CylinderGeometry(.36,.36,1.13,20,1,false,0,Math.PI),wood,[0,.65,0]);lid.rotation.z=Math.PI/2;for(const x of [-.4,.4])M.block(g,[x,.4,.365],[.08,.7,.025],M.mat('#a29257','stone',.6));M.block(g,[0,.48,.39],[.16,.22,.05],iron);}
- const nests=[],slots=[],babies=[];
- function base(){const g=new T.Group();world.add(g);areas.set(-1,g);ground(g,-1,-20,E.zoneStart(0));plants(g,-1,-12,27);cabin(g);shop(g);chest(g);fence(g,E.BASE_TOP);gates.push(gate(g,E.BASE_TOP,-1));
-  for(let i=0;i<E.MAX_SLOTS;i++){const p=E.slotPos(i),platform=M.mesh(g,new T.CylinderGeometry(1.05,1.12,.12,32),stone,[p.x,.02,-p.y]);platform.userData.keepSeparate=true;slots.push({at:p,platform});}
+ const nests=[],slots=[],babies=[],penGate=[];
+ // 펫 놀이터 울타리(마당 왼쪽): 낮은 나무 울타리, 길 쪽에 두 짝 문(살금이가 오면 안쪽으로 열려요)과 이름판
+ function penFence(parent){
+  const P=E.PEN,post=(x,y,h)=>M.block(parent,[x,(h||.9)/2,-y],[.12,h||.9,.12],wood);
+  const sideX=(x,a,b)=>{for(const h of [.32,.68])M.block(parent,[x,h,-(a+b)/2],[.07,.09,b-a],wood);const n=Math.max(1,Math.round((b-a)/1.6));for(let i=0;i<=n;i++)post(x,a+(b-a)*i/n);};
+  const sideY=(y,a,b)=>{for(const h of [.32,.68])M.block(parent,[(a+b)/2,h,-y],[b-a,.09,.07],wood);const n=Math.max(1,Math.round((b-a)/1.6));for(let i=0;i<=n;i++)post(a+(b-a)*i/n,y);};
+  sideX(P.x0,P.y0,P.y1);sideY(P.y0,P.x0,P.x1);sideY(P.y1,P.x0,P.x1);sideX(P.x1,P.y0,P.door[0]);sideX(P.x1,P.door[1],P.y1);
+  for(const y of P.door)post(P.x1,y,1.75);M.block(parent,[P.x1,1.68,-(P.door[0]+P.door[1])/2],[.16,.14,P.door[1]-P.door[0]+.3],darkWood);
+  const len=(P.door[1]-P.door[0])/2-.05;
+  for(const [hy,dir] of [[P.door[0],1],[P.door[1],-1]]){
+   const hinge=new T.Group();hinge.userData.keepSeparate=true;hinge.userData.dir=dir;hinge.userData.open=0;add(parent,hinge,P.x1,hy+dir*.07,0);
+   for(const h of [.3,.62])M.block(hinge,[0,h,-dir*len/2],[.06,.08,len],wood);
+   for(const z of [.04,len-.05])M.block(hinge,[0,.46,-dir*z],[.07,.52,.07],wood);
+   const brace=M.block(hinge,[0,.46,-dir*len/2],[.05,.07,Math.hypot(len,.32)],wood);brace.rotation.x=dir*Math.atan2(.32,len);
+   penGate.push(hinge);
+  }
+  const sign=label('🐾 펫 놀이터',2.3,92);sign.position.set(P.x1+.1,1.36,-(P.door[0]+P.door[1])/2);sign.rotation.y=Math.PI/2;parent.add(sign);
+ }
+ function base(){const g=new T.Group();world.add(g);areas.set(-1,g);ground(g,-1,-20,E.zoneStart(0));plants(g,-1,-12,27);cabin(g);shop(g);chest(g);fence(g,E.BASE_TOP);penFence(g);gates.push(gate(g,E.BASE_TOP,-1));
+  for(let i=0;i<E.MAX_SLOTS;i++){const p=E.slotPos(i),platform=M.mesh(g,new T.CylinderGeometry(.82,.88,.12,32),stone,[p.x,.02,-p.y]);platform.userData.keepSeparate=true;slots.push({at:p,platform});}
   const tr=E.TREAD;M.block(g,[tr.x+tr.w/2,.12,-tr.y-tr.h/2],[tr.w,.24,tr.h],iron);M.block(g,[tr.x+tr.w/2,.26,-tr.y-tr.h/2],[tr.w-.25,.05,tr.h-.25],M.mat('#222925','stone'));
   for(let i=0;i<9;i++)M.block(g,[tr.x+.4+i*.63,.3,-tr.y-tr.h/2],[.04,.02,tr.h-.3],M.mat('#697569','stone'));
   const sign=label('달리기 기계 · 위에서 달려요',4.4);sign.position.set(tr.x+tr.w/2,1.3,-tr.y-tr.h);g.add(sign);batch(g);
@@ -9980,13 +10153,15 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   if(p.y<90)for(let i=0;i<slots.length;i++){
    const s=st.slots[i],at=slots[i].at;slots[i].platform.material=i<st.slotCount?stone:darkWood;if(!s)continue;
    if(s.egg){const egg=s.egg.egg,o=dynamic('slot'+i,'egg:'+egg.id,()=>M.egg(egg));place(o,at.x,at.y,.15);}
-   if(s.pet){const pet=s.pet,key=E.species(pet.zone,pet.rarity).emoji,o=dynamic('slot'+i,'pet:'+key+':'+pet.mut,()=>{const a=M.animal(key);mutation(a,pet.mut);return a;});o.scale.setScalar(o.userData.baseScale*.75*[1,1.18,1.36][pet.size]);place(o,at.x,at.y,.1);o.rotation.y=Math.sin(t*.2+i)*.4;M.animate(o,t+i,false);}
+   if(s.pet){const pet=s.pet,key=E.species(pet.zone,pet.rarity).emoji,o=dynamic('slot'+i,'pet:'+key+':'+pet.mut,()=>{const a=M.animal(key);mutation(a,pet.mut);return a;});o.scale.setScalar(o.userData.baseScale*.75*[1,1.18,1.36][pet.size]);const r=E.petAt(st,i),onPad=Math.min(1,Math.max(0,(.95-Math.hypot(r.x-at.x,r.y-at.y))/.15));place(o,r.x,r.y,.08*onPad);o.rotation.y=r.h;M.animate(o,t+i,r.v>.03,{speed:r.v,sleeping:!!r.sleep});}
   }
   (v.friends||[]).forEach((fr,i)=>{const o=dynamic('friend'+fr.id,'raccoon',()=>M.animal('🦝'));follow(o,fr.x,fr.y,fr.z||0,t,fr.moving);caption('friend'+fr.id,fr.name||'친구',fr.x,fr.y,(fr.z||0)+1.8,2);if(fr.egg){const egg=dynamic('friend-egg'+fr.id,fr.egg.id,()=>M.egg(fr.egg));place(egg,fr.x,fr.y,(fr.z||0)+1.4);}});
   const cp=v.coop;if(cp&&cp.phase!=='wait'){
    const guard=cp.guard,o=dynamic('coop-guard','boar',()=>M.animal('🐗'));follow(o,guard.x,guard.y,0,t,guard.state==='chase');
    if(cp.phase==='ready'||cp.phase==='drop'||cp.phase==='carry'){const eg=dynamic('coop-egg','team',()=>M.egg({rarity:3,size:2}));place(eg,cp.x,cp.y,cp.phase==='carry'?1:.1);}
   }
+  if(penGate.length){const P=E.PEN,dt=Math.min(.1,Math.max(0,t-(penGate.last==null?t:penGate.last))),near=p.y<E.BASE_TOP&&Math.hypot(p.x-P.x1,p.y-(P.door[0]+P.door[1])/2)<2.6;penGate.last=t;
+   for(const h of penGate){h.userData.open+=((near?1:0)-h.userData.open)*Math.min(1,dt*5);h.rotation.y=h.userData.dir*h.userData.open*1.35;}}
   gates.forEach(g=>{g.userData.lock.visible=g.userData.zone>=0?st.speed<E.ZONES[g.userData.zone].req:!!(E.nightGateLeft&&E.nightGateLeft(st.t)>0);});
   hemi.intensity=1.12*(1-night)+.56;sun.intensity=2.65*(1-night)+.35;sun.color.set(night>.5?'#93b6da':'#ffefd1');fill.intensity=.3+night*.12;
   sun.position.set(p.x-24,35,-p.y+18);sun.target.position.set(p.x,0,-p.y);sun.target.updateMatrixWorld();
@@ -10039,8 +10214,9 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   const hero=objects.get('player'),visible=hero&&hero.visible;if(hero&&v.mirror)hero.visible=true;
   facingLabels.forEach(l=>l.quaternion.copy(cam.quaternion));renderer.render(scene,cam);if(hero&&v.mirror)hero.visible=visible;
  }
+ function worldToScreen(v,x,y,h){if(!v._camera)return null;const q=new T.Vector3(x,h||0,-y).project(v._camera);if(q.z>1||q.z<-1)return null;return {x:(q.x+1)/2*v.w,y:(1-q.y)/2*v.h};}
  function screenToWorld(v,x,y){if(!v._camera)return {x:-999,y:-999};const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(x/v.w*2-1,1-y/v.h*2),v._camera);const p=new T.Vector3();if(!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p))return {x:-999,y:-999};return {x:p.x,y:-p.z};}
- root.EggDraw={createContext,render,layout:v=>{v.T=Math.min(v.w,v.h)/19;},clearCache:()=>{},camTarget:(v,s)=>({x:s.player.x,y:s.player.y+1}),screenToWorld,drawEggOn:legacy.drawEggOn,
+ root.EggDraw={createContext,render,layout:v=>{v.T=Math.min(v.w,v.h)/19;},clearCache:()=>{},camTarget:(v,s)=>({x:s.player.x,y:s.player.y+1}),screenToWorld,worldToScreen,drawEggOn:legacy.drawEggOn,
   diagnostics:()=>({renderer:'WebGL / Three.js r'+T.REVISION,models:objects.size,areas:areas.size,triangles:renderers[0]?renderers[0].info.render.triangles:0,calls:renderers[0]?renderers[0].info.render.calls:0,billboardAnimals:0,quality:Q.level,fps:Q.fps}),
   // 단위 검사에서 사용할 공개 모형·장면(실제 놀이 규칙에는 쓰지 않아요).
   scene,modelFactory:M.animal};
@@ -11075,12 +11251,83 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
 
 </script>
   <script>
+/* 기록 지킴이(2026-12-18, 펫 놀이터 판부터): 게임이 새 판으로 바뀌어도 아이들 기록(egg-heist.v1)을 잃지 않게
+   이 기기에 한 벌 더 저장해 둬요(egg-heist.backup.v1). 다른 곳으로 보내지 않아요.
+   - before: 새 판(TAG)이 이 기기에서 처음 열릴 때의 기록 그대로. 판(TAG)마다 한 번만 찍어요.
+   - day: 하루 한 번, 그날 처음 열 때의 기록(어제까지 논 것).
+   - undo: 어른 메뉴 「💾 기록 되돌리기」로 바꾸기 바로 전 기록 → 되돌린 것도 다시 되돌릴 수 있어요.
+   - last: 🗑 사람 지우기 · 📥 기록 코드로 바꾸기 · 🚚 옛 주소 기록 받기 바로 전 기록(keep, why로 무슨 일이었는지).
+   moved-import.js · app.js 보다 먼저 돌아서, 기록을 건드리기 전 모습을 찍어요. 놀이 시간 잠금(egg-heist.lock.v1)은 건드리지 않아요. */
+(function (root) {
+  'use strict';
+  var SAVE = 'egg-heist.v1', KEY = 'egg-heist.backup.v1', TAG = 'pen-2026-12-18';
+  function parse(t) { try { return typeof t === 'string' ? JSON.parse(t) : null; } catch (e) { return null; } }
+  function people(raw) { var s = parse(raw); return s && Array.isArray(s.profiles) ? s.profiles.filter(function (p) { return p && p.name; }) : []; }
+  function dayOf(now) { var d = new Date(now); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+  function read(ls) { var b = parse(ls.getItem(KEY)); return b && typeof b === 'object' && !Array.isArray(b) ? b : {}; }
+  function write(ls, b) { try { ls.setItem(KEY, JSON.stringify(b)); return true; } catch (e) { return false; } }   // 저장 공간이 모자라면 놀이는 그대로
+
+  // 지금 기록을 찍어 둬요(필요할 때만). 돌려주는 것: 저장된 지킴이 기록
+  function snap(ls, now, tag) {
+    tag = tag || TAG;
+    var raw = ls.getItem(SAVE), b = read(ls), changed = false;
+    if (!people(raw).length) return b;
+    if (!b.before || b.before.tag !== tag) { b.before = { tag: tag, at: now, save: raw }; changed = true; }
+    var d = dayOf(now);
+    if (!b.day || b.day.date !== d) { b.day = { date: d, at: now, save: raw }; changed = true; }
+    if (changed) write(ls, b);
+    return b;
+  }
+  // 기록이 없어지거나 바뀌기 바로 전: 지금 기록을 last 로 남겨요(why: 'delete' · 'import' · 'moved')
+  function keep(ls, why, now) {
+    var raw = ls.getItem(SAVE);
+    if (!people(raw).length) return false;
+    var b = read(ls);
+    b.last = { at: now, why: String(why || ''), save: raw };
+    return write(ls, b);
+  }
+  // 어른 메뉴에 보여 줄 것: [{ which, why, at, kids: [{ name, coins, pets, eggs, t }] }]
+  function list(ls) {
+    var b = read(ls), out = [];
+    ['undo', 'last', 'before', 'day'].forEach(function (which) {
+      var x = b[which];
+      if (!x || !people(x.save).length) return;
+      out.push({ which: which, why: x.why || '', at: +x.at || 0, kids: people(x.save).map(function (p) {
+        var s = p.save || {}, slots = Array.isArray(s.slots) ? s.slots : [];
+        return {
+          name: String(p.name), coins: +s.coins || 0, t: +s.t || 0,
+          pets: slots.filter(function (x) { return x && x.pet; }).length,
+          eggs: slots.filter(function (x) { return x && !x.pet && x.egg; }).length
+        };
+      }) });
+    });
+    return out;
+  }
+  // which 기록으로 되돌려요. 바꾸기 전 지금 기록은 undo 로 남겨요.
+  function restore(ls, which, now) {
+    var b = read(ls), pick = b[which];
+    if (!pick || !people(pick.save).length) return false;
+    var cur = ls.getItem(SAVE), next = pick.save;
+    if (people(cur).length) b.undo = { at: now, save: cur };
+    else if (which === 'undo') delete b.undo;
+    try { ls.setItem(SAVE, next); } catch (e) { return false; }
+    write(ls, b);
+    return true;
+  }
+  root.EggBackup = { KEY: KEY, TAG: TAG, snap: snap, keep: keep, list: list, restore: restore, dayOf: dayOf };
+  try { if (root.localStorage && root.document) snap(root.localStorage, Date.now()); } catch (e) {}
+}(typeof window !== 'undefined' ? window : globalThis));
+
+</script>
+  <script>
 /* 주소 이사로 넘어온 게임 기록 받기(2026-12-18): 옛 주소(deep-knowledge-frontier.github.io/egg-heist)의 이사 안내 띠를 누르면
    새 주소 https://eggthief.gereview.org/#heist=<기록> 으로 와요(# 뒤는 서버로 가지 않아요). app.js가 기록을 읽기 전에 여기서 받아 넣어요.
    - 이 기기(새 주소)에 사람이 없으면 기록을 통째로 넣어요. 있으면 이름으로 맞춰: 없는 사람은 더하고(4명까지),
      같은 이름은 넘어온 쪽이 더 오래 놀았을 때만 바꿔요.
    - 놀이 시간 잠금(어른 비밀번호 · 오늘 허락 · 쓴 시간)은 새 주소에 아직 어른 비밀번호가 없을 때만 그대로 가져와요.
-   - 받은 뒤 주소의 # 글은 지워요. 결과는 window.EggMovedIn(안내 띠가 「기록을 가져왔어요」를 보여 줘요). */
+   - 받은 뒤 주소의 # 글은 지워요. 결과는 window.EggMovedIn(안내 띠가 「기록을 가져왔어요」를 보여 줘요).
+   - 지키기(12-18 보안 점검): 링크는 누구나 만들 수 있어서, 넘어온 것은 사람마다 이름 · 아이디 · 기록을 확인해(게임 엔진이 못 여는 기록은 버려요)
+     필요한 것만 받아요. 영어 설정(어른만 끄는 것)은 받지 않아요. 이 기기 기록을 바꾸기 전에는 기록 지킴이(save-backup.js)에 「옛 주소 기록 받기 바로 전」으로 남겨요. */
 (function (root) {
   'use strict';
   var SAVE = 'egg-heist.v1', LOCK = 'egg-heist.lock.v1', TAG = '#heist=', MAX = 4;
@@ -11099,35 +11346,77 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   }
   function parse(t) { try { return typeof t === 'string' ? JSON.parse(t) : null; } catch (e) { return null; } }
   function played(p) { return (p && p.save && +p.save.t) || 0; }
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : 0; }
+  function cleanText(v, max) { return Array.from(String(v).replace(/[\u0000-\u001f<>]/g, '').trim()).slice(0, max).join(''); }
+  function okSave(s) {
+    if (!s || typeof s !== 'object' || Array.isArray(s) || !Array.isArray(s.slots)) return false;
+    if (s.dex != null && (typeof s.dex !== 'object' || Array.isArray(s.dex))) return false;
+    var E = root.EggEngine;
+    if (E && E.restore) { try { return !!E.restore(JSON.parse(JSON.stringify(s)), Date.now()); } catch (e) { return false; } }
+    return s.v === 1 && Array.isArray(s.slots);
+  }
+  function newId() { return 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6); }
+  // 사람 하나: 이름(8글자) · 아이디 · 기록(엔진이 여는 것만) · 보기 방식 · 걷는 손만 받아요
+  function cleanProfile(p) {
+    if (!p || typeof p !== 'object' || typeof p.name !== 'string') return null;
+    var name = cleanText(p.name, 8);
+    if (!name || (p.save != null && !okSave(p.save))) return null;
+    var out = { id: typeof p.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(p.id) ? p.id : newId(), name: name, created: num(p.created), save: p.save || null };
+    if (typeof p.updated === 'number' && isFinite(p.updated)) out.updated = p.updated;
+    if (p.view === 1 || p.view === 3) out.view = p.view;
+    if (p.hand === 'L' || p.hand === 'R') out.hand = p.hand;
+    return out;
+  }
+  function keepBefore(ls) { try { if (root.EggBackup) root.EggBackup.keep(ls, 'moved', Date.now()); } catch (e) {} }
   function merge(ls, moved) {
     var out = { profiles: 0, names: [], lock: false };
     var inc = parse(moved[SAVE]);
     if (inc && Array.isArray(inc.profiles)) {
-      var incoming = inc.profiles.filter(function (p) { return p && typeof p.name === 'string' && p.name; });
+      var incoming = [], seen = {};
+      inc.profiles.forEach(function (p) { var c = cleanProfile(p); if (c && !seen[c.name] && incoming.length < MAX) { seen[c.name] = 1; incoming.push(c); } });
       var cur = parse(ls.getItem(SAVE));
       if (!cur || !Array.isArray(cur.profiles) || !cur.profiles.length) {
         if (incoming.length) {
-          ls.setItem(SAVE, moved[SAVE]);
+          var fresh = { profiles: incoming, lastId: null, muted: !!inc.muted };
+          incoming.forEach(function (p) { if (p.id === inc.lastId) fresh.lastId = p.id; });
+          if (typeof inc.family === 'string' && /^\d{6}$/.test(inc.family)) fresh.family = inc.family;
+          if (typeof inc.room === 'string' && cleanText(inc.room, 20)) fresh.room = cleanText(inc.room, 20);
+          ls.setItem(SAVE, JSON.stringify(fresh));
           out.profiles = incoming.length;
           out.names = incoming.map(function (p) { return p.name; });
         }
       } else {
+        var ids = {};
+        cur.profiles.forEach(function (c) { if (c && c.id) ids[c.id] = 1; });
+        var changes = [], adds = 0;
         incoming.forEach(function (p) {
           var same = null;
           cur.profiles.forEach(function (c) { if (c && c.name === p.name) same = c; });
           if (same) {
-            if (played(p) > played(same)) { same.save = p.save; same.updated = Date.now(); out.profiles++; out.names.push(p.name); }
-          } else if (cur.profiles.length < MAX) {
-            cur.profiles.push(p); out.profiles++; out.names.push(p.name);
-          }
+            if (!(played(p) > played(same))) return;
+            changes.push(function () { same.save = p.save; same.updated = Date.now(); });
+          } else if (cur.profiles.length + adds < MAX) {
+            if (ids[p.id]) p.id = newId();
+            ids[p.id] = 1; adds++;
+            changes.push(function () { cur.profiles.push(p); });
+          } else return;
+          out.profiles++; out.names.push(p.name);
         });
-        if (out.profiles) ls.setItem(SAVE, JSON.stringify(cur));
+        if (changes.length) {
+          keepBefore(ls);                            // 바꾸기 전 이 기기 기록을 남겨요
+          changes.forEach(function (f) { f(); });
+          ls.setItem(SAVE, JSON.stringify(cur));
+        }
       }
     }
     var lk = moved[LOCK];
     if (parse(lk)) {
       var curL = parse(ls.getItem(LOCK));
-      if (!curL || curL.pin == null) { ls.setItem(LOCK, lk); out.lock = true; }
+      if (!curL || curL.pin == null) {
+        var L = root.EggLock;
+        ls.setItem(LOCK, L && L.parse && L.stringify ? L.stringify(L.parse(lk)) : lk);   // 잠금 모양을 다시 맞춰서
+        out.lock = true;
+      }
     }
     return out;
   }
@@ -11396,6 +11685,23 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (!st) return;
     var w = D.screenToWorld(view, px, py);
     var i;
+    // 놀이터를 돌아다니는 펫: 화면에 보이는 몸을 누르면 그 펫을 봐요(가장 가까운 펫)
+    var pick = -1, pd = 1e9;
+    for (i = 0; i < st.slotCount; i++) {
+      if (!st.slots[i].pet) continue;
+      var pa = E.petAt(st, i), dd;
+      if (D.worldToScreen) {
+        var a0 = D.worldToScreen(view, pa.x, pa.y, 0), a1 = D.worldToScreen(view, pa.x, pa.y, 0.7);
+        if (!a0 || !a1) continue;
+        dd = Math.hypot(px - (a0.x + a1.x) / 2, py - (a0.y + a1.y) / 2);
+        if (dd > Math.max(30, Math.abs(a0.y - a1.y) * 0.9)) continue;
+      } else {
+        dd = Math.hypot(w.x - pa.x, w.y - pa.y);
+        if (dd > 1) continue;
+      }
+      if (dd < pd) { pd = dd; pick = i; }
+    }
+    if (pick >= 0) { openPet(pick); return; }
     for (i = 0; i < E.MAX_SLOTS; i++) {
       var sp = E.slotPos(i);
       if (Math.hypot(w.x - sp.x, w.y - sp.y) < 1.15) {
@@ -11567,7 +11873,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
           toast('🪺 펫 자리가 꽉 찼어요! 펫을 눌러서 팔거나, 🏪 가게에서 자리를 늘려요.', 'warn');
           break;
         case 'fence':
-          if (fenceHints < 3) { fenceHints++; U.sfx.nope(); toast('🚧 울타리예요! 가운데 <b>문</b>으로 가거나 <b>🦘 점프</b>로 넘어요.', 'warn'); }
+          if (fenceHints < 3) { fenceHints++; U.sfx.nope(); toast(e.pen ? '🚧 펫 놀이터 울타리예요! 길 쪽 <b>문</b>으로 들어가거나 <b>🦘 점프</b>로 넘어요.' : '🚧 울타리예요! 가운데 <b>문</b>으로 가거나 <b>🦘 점프</b>로 넘어요.', 'warn'); }
           break;
         case 'gate':
           U.sfx.nope();
@@ -11720,11 +12026,12 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       }
       clearTimeout(sellArmedTimer);
       if (giftPend && giftPend.g.kind === 'pet' && giftPend.g.slot === i) { toast('🎁 선물로 보내는 중이에요.'); closeModal(); return; }
+      var was = E.petAt(st, i);
       var got = E.sellPet(st, i);
       if (got > 0) {
         U.sfx.sell();
         toast('👋 ' + sp.emoji + ' ' + U.josa(sp.name, '을', '를') + ' 팔았어요. 💰 +' + E.fmt(got));
-        var sp2 = E.slotPos(i);
+        var sp2 = was;
         fx(sp2.x, sp2.y + 1, '💰 +' + E.fmt(got), '#ffe58a', { life: 1.5, size: 0.5 });
         save();
       }
@@ -11810,8 +12117,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // ---------- 기록 옮기기 · 받기 ----------
   function saveSummary(s, name) {
     var pets = 0;
-    (s.slots || []).forEach(function (x) { if (x && x.pet) pets++; });
-    var dex = s.dex ? Object.keys(s.dex).length : 0;
+    (Array.isArray(s.slots) ? s.slots : []).forEach(function (x) { if (x && x.pet) pets++; });
+    var dex = s.dex && typeof s.dex === 'object' ? Object.keys(s.dex).length : 0;
     var zone = s.maxZone >= 0 ? E.ZONES[s.maxZone] : null;
     function line(items) { return '<span>' + items.map(function (x) { return '<i>' + x + '</i>'; }).join(' · ') + '</span>'; }
     return '<div class="xfer-card"><b>🦝 ' + U.esc(name) + '</b>' +
@@ -11887,12 +12194,13 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       go.addEventListener('click', function () {
         U.unlock();
         if (same && !armed) {   // 있던 기록이 없어지니까 한 번 더 확인
-          armed = true; go.classList.add('armed'); go.textContent = '한 번 더 누르면 바꿔요 (지금 기록은 없어져요)';
+          armed = true; go.classList.add('armed'); go.textContent = '한 번 더 누르면 바꿔요 (지금 기록은 어른 메뉴에 남겨 둬요)';
           U.sfx.click();
           tm = setTimeout(function () { armed = false; go.classList.remove('armed'); go.textContent = '🔁 받은 기록으로 바꾸기'; }, 3500);
           return;
         }
         clearTimeout(tm);
+        if (same) backupKeep('import');         // 바뀌기 전 기록은 어른 메뉴 「💾 기록 되돌리기」에 남아요
         var pr = same || { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: r.name, created: Date.now(), save: null };
         pr.save = r.data;
         pr.updated = Date.now();
@@ -11940,8 +12248,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     var s = pr.save;
     if (!s) return '새로 시작';
     var pets = 0;
-    (s.slots || []).forEach(function (x) { if (x && x.pet) pets++; });
-    var dex = s.dex ? Object.keys(s.dex).length : 0;
+    (Array.isArray(s.slots) ? s.slots : []).forEach(function (x) { if (x && x.pet) pets++; });
+    var dex = s.dex && typeof s.dex === 'object' ? Object.keys(s.dex).length : 0;
     return '💰' + E.fmt(s.coins || 0) + ' · 👟' + E.fmt(s.speed || 0) + ' · 📖' + dex + '/' + E.PET_COUNT;
   }
   function renderTitle() {
@@ -11962,6 +12270,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
           return;
         }
         clearTimeout(tm);
+        backupKeep('delete');                   // 잘못 지워도 어른 메뉴 「💾 기록 되돌리기」로 살려요
         store.profiles = store.profiles.filter(function (x) { return x !== pr; });
         if (store.lastId === pr.id) store.lastId = null;
         writeStore();
@@ -11998,6 +12307,14 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     store.lastId = pr.id;
     var r = null;
     if (pr.save) { try { r = E.restore(pr.save, Date.now()); } catch (err) { r = null; } }
+    if (pr.save && !r) {                       // 기록을 못 열면 새 게임으로 덮어쓰지 않아요(12-18 보안 점검)
+      profile = null; store.lastId = pr.id;
+      U.sfx.nope();
+      openModal('<h2>😥 ' + U.esc(pr.name) + '의 기록을 열지 못했어요</h2><p>기록은 지우지 않고 그대로 두었어요.</p>' +
+        '<p class="muted">어른에게 <b>🔒 어른 메뉴 → 💾 기록 되돌리기</b>로 전에 저장해 둔 기록을 골라 달라고 해요.</p>' +
+        '<div class="row"><button data-close type="button">알겠어요</button></div>');
+      return;
+    }
     var first = !r;
     st = r ? r.st : E.newState({});
     view.name = pr.name;
@@ -12045,7 +12362,10 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   var lastLeft = null;        // 10 · 5 · 1분 알림을 한 번씩만 하려고
   var lastTick = null;        // 게임 안에서 마지막으로 시간을 센 때
   var padKey = null;          // 숫자판이 떠 있으면 키보드 숫자도 받아요
+  var PIN_WAIT_KEY = 'egg-heist.pinwait.v1';           // 비밀번호 틀린 횟수 · 기다리기를 다시 열어도 이어서(새로고침으로 건너뛰지 못하게)
   var pinFails = 0, pinWaitUntil = 0;
+  (function () { try { var w = JSON.parse(U.storeGet(PIN_WAIT_KEY)); if (w) { pinFails = Math.min(2, Math.max(0, w.f | 0)); pinWaitUntil = Math.min(+w.until || 0, Date.now() + 60000); } } catch (e) {} })();
+  function pinWaitSave() { U.storeSet(PIN_WAIT_KEY, JSON.stringify({ f: pinFails, until: pinWaitUntil })); }
   var timerEl = $('#timer'), titleTimeEl = $('#titleTime');
   function readLock() { lock = L.parse(U.storeGet(L.KEY)); return lock; }   // 다른 창에서 바꾼 것도 따라가요
   function writeLock() { U.storeSet(L.KEY, L.stringify(lock)); }
@@ -12156,7 +12476,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // 세 번 틀리면 30초 쉬어요(아이가 아무 숫자나 계속 눌러 보는 것 막기)
   function tooMany(now) {
     if (now < pinWaitUntil) return Math.ceil((pinWaitUntil - now) / 1000) + '초 뒤에 다시 해 주세요.';
-    if (++pinFails >= 3) { pinFails = 0; pinWaitUntil = now + 30000; return '세 번 틀렸어요. 30초 뒤에 다시 해 주세요.'; }
+    if (++pinFails >= 3) { pinFails = 0; pinWaitUntil = now + 30000; pinWaitSave(); return '세 번 틀렸어요. 30초 뒤에 다시 해 주세요.'; }
+    pinWaitSave();
     return null;
   }
 
@@ -12197,7 +12518,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
     pinPad(q.answer.length, function (v) {
       var now = Date.now();
-      if (now >= pinWaitUntil && v === q.answer) { pinFails = 0; adultSetPin(back, false); return; }
+      if (now >= pinWaitUntil && v === q.answer) { pinFails = 0; pinWaitSave(); adultSetPin(back, false); return; }
       U.sfx.nope();
       adultGate(back, tooMany(now) || '답이 달라요. 새 문제를 풀어 주세요.');
     });
@@ -12218,7 +12539,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     $('#forgotBtn').addEventListener('click', function () { U.sfx.click(); adultForgot(back, L.newAsk()); });
     pinPad(L.PIN_LEN, function (v) {
       var now = Date.now();
-      if (now >= pinWaitUntil && L.checkPin(readLock(), v)) { pinFails = 0; pinPassed(back); return; }
+      if (now >= pinWaitUntil && L.checkPin(readLock(), v)) { pinFails = 0; pinWaitSave(); pinPassed(back); return; }
       U.sfx.nope();
       adultAsk(back, tooMany(now) || '비밀번호가 달라요. 다시 눌러 주세요.');
     });
@@ -12251,7 +12572,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       var now = Date.now();
       if (now >= pinWaitUntil && L.checkAnswer(ask, v)) {
         L.reset(readLock()); writeLock();
-        lastLeft = null; pinFails = 0; pinWaitUntil = 0;
+        lastLeft = null; pinFails = 0; pinWaitUntil = 0; pinWaitSave();
         adultSetPin(back, false, null);
         return;
       }
@@ -12284,6 +12605,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       (on ? '<button class="secondary" id="askBtn" type="button">' + (lock.ask ? '📒 매일 허락받기 끄기(날마다 저절로 ' + L.label(lock.daily) + ')' : '📒 매일 허락받고 놀기 켜기') + '</button>' : '') +
       (on && left > 0 ? '<button class="secondary" id="stopNowBtn" type="button">⏹ 오늘은 그만하기</button>' : '') +
       (on ? '<button class="secondary" id="unlimitBtn" type="button">♾️ 시간 제한 끄기</button>' : '') +
+      (backupList().length ? '<button class="secondary" id="backupBtn" type="button">💾 기록 되돌리기</button>' : '') +
       '<button class="secondary" id="changePinBtn" type="button">🔑 비밀번호 바꾸기</button>' +
       '<button data-close type="button">닫기</button></div>' +
       '<p class="muted small">게임 안에 들어가 있는 시간만 세요. ' + (lock.ask ? '날마다 잠긴 채로 시작하고, 어른이 허락하면 그날 하루 시간만큼 놀아요. ' : '밤 12시가 지나면 다시 채워져요. ') + '이 기기에만 걸리고, 사람을 바꿔도 같은 시간이에요.</p>', back);
@@ -12316,6 +12638,57 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (sb) sb.addEventListener('click', function () { L.stopToday(readLock(), Date.now()); writeLock(); U.sfx.click(); closeModal(); });
     if (ub) ub.addEventListener('click', function () { L.unlimit(readLock()); writeLock(); lastLeft = null; U.sfx.click(); closeModal(); });
     $('#changePinBtn').addEventListener('click', function () { U.sfx.click(); adultSetPin(back, true); });
+    var bb = $('#backupBtn');
+    if (bb) bb.addEventListener('click', function () { U.sfx.click(); adultBackups(back); });
+  }
+
+  // 💾 기록 지킴이(js/save-backup.js)가 이 기기에 찍어 둔 기록으로 되돌려요 — 어른 메뉴에서만
+  var BACKUP_NAME = { before: '🐾 펫 놀이터 판이 오기 전 기록', day: '📅 오늘 처음 열었을 때 기록', undo: '↩️ 되돌리기 바로 전 기록' };
+  var LAST_NAME = { 'delete': '🗑 사람을 지우기 바로 전 기록', 'import': '📥 기록 코드로 바꾸기 바로 전 기록', moved: '🚚 옛 주소 기록을 받기 바로 전 기록' };
+  function backupName(b) { return b.which === 'last' ? (LAST_NAME[b.why] || '바로 전 기록') : BACKUP_NAME[b.which]; }
+  function backupKeep(why) { var ls = backupLs(); try { if (ls && window.EggBackup) window.EggBackup.keep(ls, why, Date.now()); } catch (e) {} }
+  function backupLs() { try { return window.localStorage; } catch (e) { return null; } }
+  function backupList() { var ls = backupLs(); try { return ls && window.EggBackup ? window.EggBackup.list(ls) : []; } catch (e) { return []; } }
+  function whenText(at) {
+    var d = new Date(at), h = d.getHours();
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  function backupKids(b) {
+    return '<ul>' + b.kids.map(function (k) {
+      return '<li>🦝 <b>' + U.esc(k.name) + '</b> 💰' + E.fmt(k.coins) + ' · 펫 ' + k.pets + (k.eggs ? ' · 알 ' + k.eggs : '') + '</li>';
+    }).join('') + '</ul>';
+  }
+  function adultBackups(back, pick) {
+    var all = backupList(), one = null;
+    all.forEach(function (b) { if (b.which === pick) one = b; });
+    if (one) {
+      adultOpen('💾 이 기록으로 바꿀까요?',
+        '<div class="backup-box"><b>' + backupName(one) + '</b><small>' + whenText(one.at) + '</small>' + backupKids(one) + '</div>' +
+        '<p class="muted">이 기기의 지금 기록 대신 위 기록으로 바꿔요. 지금 기록은 「' + BACKUP_NAME.undo + '」으로 남겨 둬서 다시 바꿀 수 있어요.</p>' +
+        '<div class="row"><button class="secondary" id="backupNo" type="button">그만두기</button><button id="backupYes" type="button">바꾸기</button></div>', back);
+      $('#backupNo').addEventListener('click', function () { U.sfx.click(); adultBackups(back); });
+      $('#backupYes').addEventListener('click', function () {
+        save();                                   // 놀던 중이면 지금 것까지 저장한 뒤 「되돌리기 바로 전」으로 남겨요
+        profile = null; st = null;                // 다시 열리는 동안 옛 화면이 기록을 덮어쓰지 않게
+        var ok = window.EggBackup.restore(backupLs(), one.which, Date.now());
+        store = loadStore();
+        U.sfx.buy();
+        if (ok) location.reload();
+        else adultMenu(back, '기록을 바꾸지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
+      });
+      return;
+    }
+    adultOpen('💾 기록 되돌리기',
+      '<p class="muted">게임이 새 판으로 바뀔 때와 하루에 한 번, 이 기기에 기록을 한 벌 더 저장해 둬요. 기록이 이상해졌을 때 아래 기록으로 되돌릴 수 있어요.</p>' +
+      all.map(function (b) {
+        return '<div class="backup-box"><b>' + backupName(b) + '</b><small>' + whenText(b.at) + '</small>' + backupKids(b) +
+          '<button class="secondary" type="button" data-backup="' + b.which + '">이 기록으로 되돌리기</button></div>';
+      }).join('') +
+      '<div class="row"><button class="secondary" id="backupBack" type="button">← 어른 메뉴</button><button data-close type="button">닫기</button></div>', back);
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-backup]'), function (b) {
+      b.addEventListener('click', function () { U.sfx.click(); adultBackups(back, b.getAttribute('data-backup')); });
+    });
+    $('#backupBack').addEventListener('click', function () { U.sfx.click(); adultMenu(back); });
   }
 
   // ---------- 저장 ----------
@@ -12530,7 +12903,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // ---------- 같이 하기(아이패드 2~4대) ----------
   var net = window.EggNet && window.EggNet.supported() ? window.EggNet.create({ status: onNetStatus, message: onNetMessage, leave: onNetLeave }) : null;
   var netState = 'idle', netCode = '', netRole = '', netNote = '';
-  var friends = {};            // 친구 번호('h' · 'g1'…) → { data, at, view }
+  var friends = Object.create(null);   // 친구 번호('h' · 'g1'…) → { data, at, view }
   var myId = 'h';
   var C = window.EggCoop;
   var coop = null;            // 「같이 알」 상태 — 방장만 계산해요
@@ -12566,6 +12939,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   function friendWindowOpen() { return modalOpen && panel.classList.contains('friend'); }
   function setFriend(id, data) {
     var f = friends[id], fresh = !f;
+    if (fresh && friendIds().length >= window.EggNet.MAX_GUESTS) return;   // 방은 4명까지 — 가짜 친구를 잔뜩 보내도 그리지 않아요
     if (fresh) f = friends[id] = {};
     var renamed = fresh || f.data.name !== data.name;
     f.data = data; f.at = performance.now();
@@ -12586,7 +12960,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     paintFriend();
     if (friendWindowOpen()) openFriend();
   }
-  function clearFriends() { friends = {}; view.friends = []; }
+  function clearFriends() { friends = Object.create(null); view.friends = []; }
 
   function onNetStatus(state, code) {
     if (code) netCode = code;
@@ -12737,6 +13111,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     view.coop = on ? coopSeen : null;
     st.team = !!(view.coop && view.coop.phase === 'carry' && amCarrier(view.coop.carriers));
   }
+  var teamPaidAt = 0;
   function teamEvent(e) {
     if (!st || mode !== 'play') return;
     var p = st.player, z = E.ZONES[e.k | 0] || E.ZONES[0], g = C.GUARD;
@@ -12787,6 +13162,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
         break;
       case 'deliver': {
         if (!inIt) { toast('👫 같이 알이 집에 도착했어요! 다음엔 함께 들어 봐요.'); break; }
+        if (teamPaidAt && performance.now() - teamPaidAt < 30000) break;   // 같은 소식을 되풀이해 보내도 한 번만
+        teamPaidAt = performance.now();
         var r = C.reward(st);
         var rainbow = r.egg.mut === 2;
         U.sfx.hatch(true);
@@ -12829,8 +13206,11 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     giftPend = null;
     clearTimeout(giftTimer);
   }
+  var giftLast = Object.create(null);
   function onGift(m, from) {
-    var r = mode === 'play' && st ? E.receiveGift(st, m.g) : { ok: false, why: 'away' };
+    var now = performance.now(), busy = giftLast[from] && now - giftLast[from] < 1500;
+    var r = busy ? { ok: false, why: 'busy' } : mode === 'play' && st ? E.receiveGift(st, m.g) : { ok: false, why: 'away' };
+    if (r.ok) giftLast[from] = now;
     var ack = { t: 'giftAck', id: m.id, ok: r.ok, why: r.why };
     if (netRole === 'host') net.sendTo(from, ack);
     else { ack.to = from; net.send(ack); }
