@@ -948,19 +948,34 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   function safeLine(k) { return zoneStart(k) - leash(k); }
   function nestPos(k, i) { return { x: NEST_SPOTS[i][0], y: zoneStart(k) + NEST_SPOTS[i][1] }; }
 
-  var FENCES = [{ y: BASE_TOP, x0: HOME_DOOR[0], x1: HOME_DOOR[1], zone: -1 }];
+  // 울타리(2026-12-18 부모님: 「낮은 울타리와 높은 울타리를 만들어서 낮은 곳은 넘을 수 있게 … 높은 곳은 못넘게」)
+  // 가운데 문을 사이에 두고 한쪽은 🪵 낮은 나무 울타리(🦘 점프로 넘어요), 다른 쪽은 🪓 높은 뾰족 울타리(점프로도 못 넘어요).
+  // 같은 길(집 앞 · 구역 사이 길)의 두 울타리는 같은 쪽이 낮아요. 길 번호 b: 0 = 집 앞, k = 구역 k-1과 k 사이, 맨 위 = ZONE_COUNT.
+  // b가 짝수면 오른쪽이 높고(왼쪽으로 넘어요) 홀수면 왼쪽이 높아요. high: 'L' | 'R' = 높은 쪽
+  function highSide(b) { return b % 2 === 0 ? 'R' : 'L'; }
+  var FENCES = [{ y: BASE_TOP, x0: HOME_DOOR[0], x1: HOME_DOOR[1], zone: -1, high: highSide(0) }];
   for (var fk = 0; fk < ZONE_COUNT; fk++) {
-    FENCES.push({ y: zoneStart(fk), x0: ZONE_DOOR[0], x1: ZONE_DOOR[1], zone: fk });
-    FENCES.push({ y: zoneEnd(fk), x0: ZONE_DOOR[0], x1: ZONE_DOOR[1], zone: fk });
+    FENCES.push({ y: zoneStart(fk), x0: ZONE_DOOR[0], x1: ZONE_DOOR[1], zone: fk, high: highSide(fk) });
+    FENCES.push({ y: zoneEnd(fk), x0: ZONE_DOOR[0], x1: ZONE_DOOR[1], zone: fk, high: highSide(fk + 1) });
   }
   function inDoor(f, x) { return x >= f.x0 + DOOR_PAD && x <= f.x1 - DOOR_PAD; }
+  function fenceAt(y) { for (var i = 0; i < FENCES.length; i++) if (Math.abs(FENCES[i].y - y) < 1e-6) return FENCES[i]; return null; }
+  function highSpan(f) { return f.high === 'L' ? [0, f.x0] : [f.x1, W]; }        // 높은 울타리가 있는 x
+  function isHigh(f, x) { return f.high === 'L' ? x < f.x0 : x > f.x1; }
+  // 지나갈 수 있는 곳: 땅에서는 문만, 공중(🦘)에서는 문 + 낮은 울타리 쪽
+  function inOpen(f, x, air) { return !air ? inDoor(f, x) : f.high === 'L' ? x >= f.x0 + DOOR_PAD : x <= f.x1 - DOOR_PAD; }
+  function openClamp(f, x, air) {
+    if (!air) return clamp(x, f.x0 + DOOR_PAD, f.x1 - DOOR_PAD);
+    return f.high === 'L' ? Math.max(x, f.x0 + DOOR_PAD) : Math.min(x, f.x1 - DOOR_PAD);
+  }
 
   // (x0, y0)에서 (x1, y1)로 걸을 때 울타리에 막히면 어디까지 가는지. 옆으로는 미끄러지고, 뒤로 밀리지는 않아요
-  function fenceMove(x0, y0, x1, y1) {
-    var x = x1, y = y1, i, f;
-    for (i = 0; i < FENCES.length; i++) {      // 문 안(울타리 두께 속)에 서 있으면 기둥 밖으로는 못 가요
+  // air: 🦘 공중이면 낮은 울타리는 넘어가고 높은 울타리에만 막혀요. high: 막은 곳이 높은 울타리였는지
+  function fenceMove(x0, y0, x1, y1, air) {
+    var x = x1, y = y1, i, f, high = false;
+    for (i = 0; i < FENCES.length; i++) {      // 문 안(울타리 두께 속)에 서 있으면 기둥 밖으로는 못 가요(공중이면 높은 울타리 쪽으로는 못 가요)
       f = FENCES[i];
-      if (Math.abs(y0 - f.y) < PLAYER_R - 1e-6 && inDoor(f, x0)) x = clamp(x, f.x0 + DOOR_PAD, f.x1 - DOOR_PAD);
+      if (Math.abs(y0 - f.y) < PLAYER_R - 1e-6 && inOpen(f, x0, air)) x = openClamp(f, x, air);
     }
     var xAt = function (v) { return x0 + (x - x0) * clamp((v - y0) / (y1 - y0), 0, 1); };   // 그 높이를 지날 때의 x
     for (i = 0; i < FENCES.length; i++) {
@@ -970,10 +985,11 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       // 울타리 두께를 지나는 동안 내내 문 안이어야 해요(비스듬히 기둥을 스쳐 지나가지 않게)
       var lim = up ? f.y - PLAYER_R : f.y + PLAYER_R;
       var out = up ? Math.min(y, f.y + PLAYER_R) : Math.max(y, f.y - PLAYER_R);
-      if (inDoor(f, xAt(lim)) && inDoor(f, xAt(out))) continue;
+      if (inOpen(f, xAt(lim), air) && inOpen(f, xAt(out), air)) continue;
+      if (isHigh(f, xAt(lim))) high = true;
       y = up ? Math.max(y0, lim) : Math.min(y0, lim);
     }
-    return { x: x, y: y, blocked: y !== y1 };
+    return { x: x, y: y, blocked: y !== y1, high: high };
   }
   // 점프했다가 · 날아갔다가 울타리 위에 내려앉으면 가까운 쪽으로 비켜 줘요(끼지 않게)
   function unstickFence(p) {
@@ -983,7 +999,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     }
   }
   // from에서 to로 가려면 지금 어디로 걸어야 하는지(울타리가 있으면 문을 거쳐요)
-  function route(from, to) {
+  // hop: 🦘 계속 뛰는 꼬마(균형 시험)는 낮은 울타리 쪽도 지나가요
+  function route(from, to, hop) {
     var dir = to.y > from.y ? 1 : -1, f = null;
     for (var i = 0; i < FENCES.length; i++) {
       var g = FENCES[i];
@@ -991,6 +1008,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     }
     if (!f) return to;
     var a = f.x0 + ROUTE_PAD, b = f.x1 - ROUTE_PAD;
+    if (hop) { if (f.high === 'L') b = W - PLAYER_R; else a = PLAYER_R; }
     var cx = from.x + (to.x - from.x) * (f.y - from.y) / (to.y - from.y);
     if (cx >= a && cx <= b) return to;
     if (from.x >= a - 0.09 && from.x <= b + 0.09) return { x: from.x, y: f.y + dir * ROUTE_STEP };   // 문 앞에 섰으면 지나가요
@@ -1326,10 +1344,12 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     var sp = playerSpeed(st) * (p.dash > 0 && !st.team ? DASH_MULT : 1) * (p.crawl ? CRAWL_MULT : 1);
     var nx = clamp(p.x + mx * sp * dt, PLAYER_R, W - PLAYER_R);
     var ny = clamp(p.y + my * sp * dt, PLAYER_R, WORLD_H - PLAYER_R);
-    if (!(p.air > 0)) {
-      var q = fenceMove(p.x, p.y, nx, ny);
-      nx = q.x; ny = q.y;
-      if (q.blocked && !st.cd.fence) { ev.push({ type: 'fence' }); st.cd.fence = 8; }
+    var air = p.air > 0;                               // 🦘 공중: 낮은 울타리 · 펫 놀이터 울타리는 넘고, 높은 울타리에는 막혀요
+    var q = fenceMove(p.x, p.y, nx, ny, air);
+    nx = q.x; ny = q.y;
+    var cdKey = q.high ? 'fenceHi' : 'fence';          // 「높은 울타리는 점프로 못 넘어요」는 걸어서 부딪힌 안내와 따로 세요
+    if (q.blocked && !st.cd[cdKey]) { ev.push({ type: 'fence', high: q.high, air: air }); st.cd[cdKey] = 8; }
+    if (!air) {
       if (q.blocked && Math.abs(my) > Math.abs(mx)) nx = postHelp(p.x, p.y, nx, my, sp * dt);
       if (p.y < BASE_TOP + 1) {
         var pq = penMove(p.x, p.y, nx, ny);
@@ -2146,6 +2166,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     ZONES: ZONES, RARITIES: RARITIES, SIZES: SIZES, MUTATIONS: MUTATIONS,
     NEST_SPOTS: NEST_SPOTS, TREAD: TREAD, SHOP: SHOP, GIFT: GIFT,
     FENCES: FENCES, ZONE_DOOR: ZONE_DOOR, HOME_DOOR: HOME_DOOR, fenceMove: fenceMove, route: route, walkTo: walkTo,
+    fenceAt: fenceAt, highSpan: highSpan, isHigh: isHigh,
     START_SPEED: START_SPEED, START_SLOTS: START_SLOTS, MAX_SLOTS: MAX_SLOTS,
     CATCH_DIST: CATCH_DIST, PICK_DIST: PICK_DIST, PLAYER_R: PLAYER_R,
     STIR_TIME: STIR_TIME, LOOK_TIME: LOOK_TIME, GIFT_TIME: GIFT_TIME, OFFLINE_CAP: OFFLINE_CAP,
@@ -3801,14 +3822,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }, (x1 - x0) / 2);
     }
     function post(x, y) { add(x, y, function () { box(x - 0.09, x + 0.09, y - 0.09, y + 0.09, 0, 0.75, '#8b5a2b', '#b98a52', '#6b431f'); }, 0.3); }
+    function tallPost(x, y) { add(x, y, function () { box(x - 0.12, x + 0.12, y - 0.12, y + 0.12, 0, 2.6, '#4a2f1f', '#6e4a31', '#2c1d14'); }, 0.3); }   // 🪓 높은 뾰족 울타리
     function fence(y, skip0, skip1, gap) {
       if (!seeY(y, 60)) return;
       if (!free) { var a = P(0, y, 0); if (!a || a.y < horizon || a.y > h + 80) return; }
+      var f = E.fenceAt ? E.fenceAt(y) : null, hs = f ? E.highSpan(f) : null;
+      var tall = function (x) { return hs && x >= hs[0] - 0.01 && x <= hs[1] + 0.01; };
       var spans = skip0 == null ? [[0, E.W]] : [[0, skip0], [skip1, E.W]];
       spans.forEach(function (s2) {
+        if (tall((s2[0] + s2[1]) / 2) && skip0 != null) return;   // 높은 쪽은 아래 기둥으로
         for (var a0 = s2[0]; a0 < s2[1] - 0.05; a0 += gap) rail(y, a0, Math.min(s2[1], a0 + gap));
       });
       for (var x = 0.3; x < E.W; x += gap) if (skip0 == null || x <= skip0 - 0.1 || x >= skip1 + 0.1) post(x, y);
+      if (skip0 != null && hs) for (var tx = hs[0] + 0.25; tx < hs[1] - 0.1; tx += 0.5) tallPost(tx, y);
     }
     function arch(y, x0, x1, str, bg, fg, alpha, sub) {
       [x0, x1].forEach(function (px) {
@@ -10158,10 +10184,32 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   const locked=label(k<0?'밤에는 잠깐 문을 닫아요':'더 빨리 달리면 열려요',4.4);locked.position.set(0,1.25,.1);lock.add(locked);g.userData.lock=lock;g.userData.zone=k;return g;
  }
  const gates=[];
+ // 울타리 두 가지(2026-12-18): 🪵 낮은 나무 울타리 = 무릎 높이 밝은 나무, 🦘 점프로 넘어요.
+ //   🪓 높은 뾰족 울타리 = 통나무를 촘촘히 세우고 끝이 뾰족한 진한 울타리(높이 약 2.9칸, 점프 높이 1.7칸보다 훨씬 높아요). 어느 쪽이 높은지는 엔진(E.FENCES의 high)이 정해요.
+ const fenceLow=M.mat('#d2ad72','wood'),fenceHigh=M.mat('#5b3a26','wood'),fenceTip=M.mat('#2c211b','wood');
+ const logGeo=new T.CylinderGeometry(.16,.18,2.5,7),tipGeo=new T.ConeGeometry(.19,.42,7),highFences=[];
+ // 3인칭 카메라는 너구리 뒤 10칸쯤이라(구역 사이 길은 8칸) 뒤쪽 높은 울타리가 너구리를 가릴 수 있어요. 그때만 그 울타리를 반쯤 비치게.
+ function fadeFences(cam,st,dt){
+  const p=st.player,cx=cam.position.x,ch=cam.position.y,cy=-cam.position.z;
+  for(const f of highFences){
+   let hide=false;
+   if((f.y-cy)*(f.y-p.y)<0){for(const h of [.3,1.1]){const t=(f.y-cy)/(p.y-cy),x=cx+(p.x-cx)*t,hh=ch+(h-ch)*t;if(x>f.span[0]-.6&&x<f.span[1]+.6&&hh<3.05)hide=true;}}
+   const want=hide?.28:1;f.a+=(want-f.a)*Math.min(1,dt*10);if(Math.abs(f.a-want)<.01)f.a=want;
+   for(const m of f.mats){const tr=f.a<.99;if(m.transparent!==tr){m.transparent=tr;m.depthWrite=!tr;m.needsUpdate=true;}m.opacity=f.a;}
+  }
+ }
  function fence(parent,y){
+  const f=E.fenceAt?E.fenceAt(y):null,high=f?E.highSpan(f):null;
   for(const span of [[0,9.2],[14.8,24]]){
-   for(let x=span[0];x<=span[1];x+=1.8){M.block(parent,[x,.55,-y],[.13,1.1,.14],wood);}
-   for(const h of [.38,.8])M.block(parent,[(span[0]+span[1])/2,h,-y],[span[1]-span[0],.12,.1],wood);
+   if(high&&Math.abs(span[0]-high[0])<.01&&Math.abs(span[1]-high[1])<.01){
+    // 울타리마다 재료를 따로 써서(합쳐도 울타리마다 한 덩어리), 카메라와 너구리 사이에 서면 그 울타리만 비쳐 보이게 해요(fadeFences)
+    const mats=[fenceHigh.clone(),fenceTip.clone(),darkWood.clone()];highFences.push({y,span,mats,a:1});
+    for(let x=span[0]+.21;x<=span[1]-.15;x+=.42){M.mesh(parent,logGeo,mats[0],[x,1.25,-y]);M.mesh(parent,tipGeo,mats[1],[x,2.71,-y]);}
+    for(const h of [.55,1.95])for(const side of [-.19,.19])M.block(parent,[(span[0]+span[1])/2,h,-y+side],[span[1]-span[0],.15,.08],mats[2]);
+   }else{
+    for(let x=span[0];x<=span[1];x+=1.8){M.block(parent,[x,.4,-y],[.13,.8,.14],fenceLow);}
+    for(const h of [.3,.66])M.block(parent,[(span[0]+span[1])/2,h,-y],[span[1]-span[0],.12,.1],fenceLow);
+   }
   }
  }
  function ground(parent,k,a,b){
@@ -10333,6 +10381,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  }
  if(Q.level)applyQuality();
  function render(ctx,st,v){if(!ctx.renderer||!v.w||!v.h)return;const renderer=ctx.renderer;if(!v.mirror){sync(st,v);measure();}const cam=cameraFor(v,st);
+  if(!v.mirror){const now=performance.now()/1000,fdt=fadeFences.last?Math.min(.1,now-fadeFences.last):1;fadeFences.last=now;fadeFences(cam,st,fdt);}
   const pixel=v.mirror?1:Math.min(v.dpr||1,Q.level>=1?1:1.5);if(renderer.getPixelRatio()!==pixel)renderer.setPixelRatio(pixel);const sz=renderer.getSize(new T.Vector2());if(sz.x!==v.w||sz.y!==v.h)renderer.setSize(v.w,v.h,false);
   const hero=objects.get('player'),visible=hero&&hero.visible;if(hero&&v.mirror)hero.visible=true;
   facingLabels.forEach(l=>l.quaternion.copy(cam.quaternion));renderer.render(scene,cam);if(hero&&v.mirror)hero.visible=visible;
@@ -11927,7 +11976,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
 
   // ---------- 사건 → 소리 · 글자 ----------
   function guardName(k) { return E.ZONES[k].guard.name; }
-  var fenceHints = 0;   // 울타리 안내는 켠 뒤 세 번까지만
+  var fenceHints = 0; var highHints = 0;   // 울타리 안내는 켠 뒤 세 번까지만
   function handleEvents(ev) {
     ev.forEach(function (e) {
       var p = st.player, k, g;
@@ -12015,7 +12064,9 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
           toast('🪺 펫 자리가 꽉 찼어요! 펫을 눌러서 팔거나, 🏪 가게에서 자리를 늘려요.', 'warn');
           break;
         case 'fence':
-          if (fenceHints < 3) { fenceHints++; U.sfx.nope(); toast(e.pen ? '🚧 펫 놀이터 울타리예요! 길 쪽 <b>문</b>으로 들어가거나 <b>🦘 점프</b>로 넘어요.' : '🚧 울타리예요! 가운데 <b>문</b>으로 가거나 <b>🦘 점프</b>로 넘어요.', 'warn'); }
+          // 높은 울타리는 따로 세요(낮은 울타리 안내를 다 본 뒤에도 「점프로 못 넘어요」는 알려 줘요)
+          if (e.high) { if (highHints < 3) { highHints++; U.sfx.nope(); toast('🪓 <b>높은 뾰족 울타리</b>는 점프로도 못 넘어요! 가운데 <b>문</b>이나 <b>낮은 나무 울타리</b> 쪽으로 가요.', 'warn'); } }
+          else if (fenceHints < 3) { fenceHints++; U.sfx.nope(); toast(e.pen ? '🚧 펫 놀이터 울타리예요! 길 쪽 <b>문</b>으로 들어가거나 <b>🦘 점프</b>로 넘어요.' : '🪵 <b>낮은 나무 울타리</b>예요! 둘러보기를 위로 밀어 <b>🦘 점프</b>로 넘거나 가운데 <b>문</b>으로 가요.', 'warn'); }
           break;
         case 'gate':
           U.sfx.nope();
@@ -12205,7 +12256,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>왼손</b>은 <b>걷기</b> — 왼쪽 아무 데나 누르면 동그라미가 생겨요. ⬆⬇⬅➡ 민 쪽으로 그대로 가고, 너구리는 늘 앞을 보며 옆걸음 · 뒷걸음해요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>앞으로 테두리 밖까지 세게</b> 밀면 ⚡ 대시! <b>오른손</b>은 <b>둘러보기</b> — ⬅➡로 화면이 돌고, ⬆⬇로 살짝 하늘 · 땅을 봐요. <b>끝까지 밀면</b> ⬆ 🦘 점프, ⬇ 🐾 엎드려 기어가요(절반 빠르기 · 키보드는 C). ⚡ 대시 단추는 오른쪽에도 있어요. ⏸에서 <b>걷는 손</b>을 바꾸면 좌우가 통째로 바뀌어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
     '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 걷기를 앞으로 세게 밀거나 ⚡ 단추 — 잠깐 빨라져요(다시 차면 또 써요). 점프는 둘러보기를 위로 끝까지 — 쉬지 않고 몇 번이든 뛰어요. 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
     '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 <b>🥚 알 줍기</b> 단추(스페이스)를 눌러요.</div></li>' +
-    '<li><span>🚧</span><div><b>울타리는 문으로 드나들어요</b><br>구역 앞 · 뒤에 울타리가 있어요. <b>가운데 문</b>으로 다니거나 <b>🦘 점프</b>해서 넘어요. 엄마 동물은 점프를 못 해서 문으로 돌아와요.</div></li>' +
+    '<li><span>🚧</span><div><b>울타리는 문으로 드나들어요</b><br>구역 앞 · 뒤에 울타리가 있어요. 가운데 <b>문</b>으로는 언제나 다녀요. 문 한쪽은 🪵 <b>낮은 나무 울타리</b> — 🦘 점프로 넘어요. 다른 쪽은 🪓 <b>높은 뾰족 울타리</b> — 점프로도 못 넘어요. 길마다 낮은 쪽이 바뀌어요. 엄마 동물은 점프를 못 해서 문으로 돌아와요.</div></li>' +
     '<li><span>💤</span><div><b>엄마 동물이 잘 때 주워요</b><br>자고 있으면 깨기 전에 도망칠 시간이 있어요. <b>👀 눈을 뜨고 있을 때</b> 주우면 바로 쫓아와요!</div></li>' +
     '<li><span>⬇</span><div><b>초록 안전선까지 도망쳐요</b><br>거기까지 오면 엄마 동물이 포기해요. 큰 알 · 왕 알은 무거워서 느려져요.</div></li>' +
     '<li><span>🪺</span><div><b>집 마당에 들어오면 알이 펫 자리에 놓여요</b><br>조금 기다리면 펫이 태어나서 1초마다 💰 동전을 벌어요.</div></li>' +
