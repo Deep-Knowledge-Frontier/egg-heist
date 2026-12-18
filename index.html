@@ -157,7 +157,9 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 #stick.on, #lookStick.on { opacity: 1; background: rgba(40,28,12,0.3); }
 #lookStick.on { background: rgba(31,111,168,0.45); }
 #stick::before, #lookStick::before { content: '▲\A◀      ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,0.85); font-size: 17px; line-height: 2.2; }
-#lookStick::before { content: '하늘\A◀  👀  ▶\A땅'; font-size: 15px; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }   /* 둘러보기 조이스틱: ⬅➡ 돌기 · ⬆ 하늘 · ⬇ 땅 */
+#lookStick::before { content: '점프\A◀  👀  ▶\A기어가기'; font-size: 14px; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }   /* 둘러보기 조이스틱: ⬅➡ 돌기 · ⬆⬇ 살짝 하늘 · 땅, 끝까지 ⬆ 점프 · ⬇ 엎드려 기어가기 */
+#lookStick.edge-up .knob { background: #ffe066; box-shadow: 0 0 0 4px rgba(255,224,102,0.55); }   /* 끝까지 밀면 손잡이 색이 바뀌어요 */
+#lookStick.edge-down .knob { background: #9be08f; box-shadow: 0 0 0 4px rgba(155,224,143,0.55); }
 #stick .knob, #lookStick .knob {
   position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
   background: rgba(255,255,255,0.75); border: 3px solid rgba(90,52,24,0.6);
@@ -818,6 +820,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   // ---------- 대시 · 점프 ----------
   var DASH_TIME = 1.2, DASH_MULT = 1.5, DASH_CD = 9;      // ⚡ 잠깐 빨라졌다가 다시 차요
   var JUMP_TIME = 0.65, JUMP_HEIGHT = 1.7, JUMP_CD = 2.5; // 🦘 폴짝
+  var CRAWL_MULT = 0.5;                                  // 🐾 엎드려 기어가기: 절반 빠르기(2026-12-18 부모님)
   var MISS_TIME = 0.6;                                    // 점프로 피하면 엄마 동물이 이만큼 비틀거려요(한 번 쫓을 때 한 번만)
 
   // ---------- 알 ----------
@@ -1266,7 +1269,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       coins: 0, speed: START_SPEED,
       treadLv: 1, slotCount: START_SLOTS, luckLv: 0, hatchLv: 0,
       giftT: 0,
-      player: { x: SPAWN.x, y: SPAWN.y, carry: null, stun: 0, facing: 1, moving: false, fly: null, dash: 0, dashCd: 0, air: 0, jumpCd: 0 },
+      player: { x: SPAWN.x, y: SPAWN.y, carry: null, stun: 0, facing: 1, moving: false, fly: null, dash: 0, dashCd: 0, air: 0, jumpCd: 0, crawl: false },
       onTread: false,
       slots: [], zones: [], dex: {},
       eggSeq: 0, petSeq: 0, maxZone: -1,
@@ -1314,6 +1317,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 
   function movePlayer(st, dt, input, ev) {
     var p = st.player;
+    p.crawl = !!input.crawl && !p.fly && !(p.stun > 0) && !(p.air > 0);   // 둘러보기를 아래 끝까지 밀고 있는 동안(공중 · 날아가는 중은 아니에요)
     if (p.fly) { flyStep(st, dt, ev); return; }
     if (p.stun > 0) { p.stun = Math.max(0, p.stun - dt); p.moving = false; return; }
     var mx = +input.mx || 0, my = +input.my || 0;
@@ -1322,7 +1326,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     p.moving = len > 0.05;
     if (!p.moving) return;
     if (mx > 0.05) p.facing = 1; else if (mx < -0.05) p.facing = -1;
-    var sp = playerSpeed(st) * (p.dash > 0 && !st.team ? DASH_MULT : 1);
+    var sp = playerSpeed(st) * (p.dash > 0 && !st.team ? DASH_MULT : 1) * (p.crawl ? CRAWL_MULT : 1);
     var nx = clamp(p.x + mx * sp * dt, PLAYER_R, W - PLAYER_R);
     var ny = clamp(p.y + my * sp * dt, PLAYER_R, WORLD_H - PLAYER_R);
     if (!(p.air > 0)) {
@@ -2152,7 +2156,7 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     TEAM_SPEED: TEAM_SPEED, BUDDY_TREAD: BUDDY_TREAD, knock: knock, unlockedZone: unlockedZone,
     englishGift: englishGift, makeGift: makeGift, receiveGift: receiveGift, giftSent: giftSent, canGiveCarry: canGiveCarry, holdEgg: holdEgg,
     dash: dash, jump: jump, jumpHeight: jumpHeight, DASH_TIME: DASH_TIME, DASH_MULT: DASH_MULT, DASH_CD: DASH_CD,
-    JUMP_TIME: JUMP_TIME, JUMP_HEIGHT: JUMP_HEIGHT, JUMP_CD: JUMP_CD, MISS_TIME: MISS_TIME,
+    JUMP_TIME: JUMP_TIME, JUMP_HEIGHT: JUMP_HEIGHT, JUMP_CD: JUMP_CD, CRAWL_MULT: CRAWL_MULT, MISS_TIME: MISS_TIME,
     newState: newState, update: update, act: act, actionHint: actionHint,
     pickUp: function (st) { var ev = []; pickUp(st, ev); return ev; },
     dropEgg: function (st) { var ev = []; dropEgg(st, ev); return ev; },
@@ -10015,18 +10019,27 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  function animateRunner(r,time,speed,options){
   const dt=r.lastTime===null?0:clamp(time-r.lastTime,0,.06);r.lastTime=time;r.speed+=((options.sleeping?0:speed||0)-r.speed)*(1-Math.exp(-dt*9));r.sleep+=((options.sleeping?1:0)-r.sleep)*(1-Math.exp(-dt*3));
   if(!r.gaitLegs){r.gaitLegs=r.legs.map(l=>({drop:l.h.y-l.f.y,len:l.a+l.b,ahead:l.f.z-l.h.z}));r.hip=r.gaitLegs.reduce((s,l)=>s+l.drop,0)/r.legs.length;}
-  const g=A.gait(r.speed,r.hip,RUNNER_HEIGHT[r.kind]||.3,r.gaitLegs);r.gait=g;r.phase=(r.phase+dt*g.freq)%1;
+  // 가는 쪽(2026-12-18): 옆 · 뒤로 걸으면 발도 그쪽으로 디뎌요(전에는 늘 앞으로 디뎌서 옆걸음은 1.4배 · 뒷걸음은 2배로 미끄러졌어요).
+  // 모형 안에서 앞은 +z. options.vel = 땅 위 실제 속도(x, y: 게임 좌표).
+  if(r.dirX===undefined){r.dirX=0;r.dirZ=1;r.crawl=0;}
+  {let tx=0,tz=1;const vel=options.vel;if(vel&&Math.hypot(vel.x,vel.y)>.05){const w=V(vel.x,0,-vel.y).applyQuaternion(r.group.getWorldQuaternion(new T.Quaternion()).invert()),n=Math.hypot(w.x,w.z);if(n>1e-6){tx=w.x/n;tz=w.z/n;}}else if(r.speed>.05){tx=r.dirX;tz=r.dirZ;}
+   // 각도로 돌려요(정반대로 바꿔도 멈추지 않게)
+   const k=1-Math.exp(-dt*14),a0=Math.atan2(r.dirX,r.dirZ),d=Math.atan2(Math.sin(Math.atan2(tx,tz)-a0),Math.cos(Math.atan2(tx,tz)-a0)),a1=a0+d*k;r.dirX=Math.sin(a1);r.dirZ=Math.cos(a1);}
+  r.crawl+=((options.crawl?1:0)-r.crawl)*(1-Math.exp(-dt*8));   // 엎드려 기어가기: 몸을 낮추고 발은 땅에 그대로(아래 IK)
+  const g=A.gait(r.speed,r.hip,RUNNER_HEIGHT[r.kind]||.3,r.gaitLegs);g.lift*=1-.45*r.crawl;r.gait=g;r.phase=(r.phase+dt*g.freq)%1;
   const phase=r.phase,amount=sm(0,.25,r.speed),awake=1-r.sleep,breath=Math.sin(time*2.7)*.003,turn=Math.PI*2;
   // 몸: 빠를수록 낮게 웅크리고, 디딜 때 살짝 내려앉아요(빠른걸음은 한 바퀴에 두 번, 달리기는 한 번 + 앞뒤 끄덕임).
   const dip=r.hip*(.016*g.trot*(1+Math.cos(2*turn*(phase-g.duty/2)))/2+.035*g.gallop*(1+Math.cos(turn*(phase-.04)))/2),pitch=.07*g.gallop*amount*Math.sin(turn*(phase-.04))*awake;
-  r.body.position.y=breath*(1-r.sleep*.4)-r.sleep*(r.kind==='fox'?.16:.10)-(g.crouch+dip)*awake;r.body.rotation.x=pitch;r.body.rotation.z=Math.sin(phase*turn)*amount*.013*awake*(1-g.gallop);
+  r.body.position.y=breath*(1-r.sleep*.4)-r.sleep*(r.kind==='fox'?.16:.10)-(g.crouch+dip)*awake-r.crawl*r.hip*.4;r.body.rotation.x=pitch;r.body.rotation.z=Math.sin(phase*turn)*amount*.013*awake*(1-g.gallop);
   r.head.rotation.x=(Math.sin(time*.8)*.022+Math.sin(phase*turn)*amount*.018*(1-g.gallop))*awake+r.sleep*.18-pitch*.7;r.head.rotation.y=Math.sin(time*.53)*.035*awake;
   const blink=(time%4.6),openness=T.MathUtils.lerp(blink<.16?Math.max(.06,Math.abs(blink-.08)/.08):1,.06,r.sleep);r.eyes.forEach(e=>e.scale.y=.85*openness);
   const inverse=r.body.quaternion.clone().invert();
   for(let i=0;i<r.legs.length;i++){
    const l=r.legs[i],touch=TOUCH.walk[i]*g.walk+TOUCH.trot[i]*g.trot+TOUCH.gallop[i]*g.gallop,center=T.MathUtils.lerp(l.f.z,l.h.z,g.run),f=A.foot(phase,-touch,g.sweep,g.lift,g.duty);
-   const target=V(l.h.x,l.f.y+f.y,center-f.z).sub(r.body.position).applyQuaternion(inverse),sol=A.solve(l.h,target,l.a,l.b,l.front?1:-1);
-   l.contact=f.contact;const knee=V(l.h.x,sol.knee.y,sol.knee.z),foot=V(l.h.x,sol.ankle.y,sol.ankle.z);l.upper.quaternion.setFromUnitVectors(l.upperDir,knee.clone().sub(l.h).normalize());
+   const off=-f.z,target=V(l.h.x+off*r.dirX,l.f.y+f.y,center+off*r.dirZ).sub(r.body.position).applyQuaternion(inverse);
+   const hx=target.x-l.h.x,dy=target.y-l.h.y,down=-Math.hypot(dy,hx),phi=Math.atan2(hx,-dy),sp=Math.sin(phi),cp=Math.cos(phi);
+   const sol=A.solve(l.h,{y:l.h.y+down,z:target.z},l.a,l.b,l.front?1:-1),open=p=>{const d=p.y-l.h.y;return V(l.h.x-d*sp,l.h.y+d*cp,p.z);};
+   l.contact=f.contact;const knee=open(sol.knee),foot=open(sol.ankle);l.upper.quaternion.setFromUnitVectors(l.upperDir,knee.clone().sub(l.h).normalize());
    const desired=new T.Quaternion().setFromUnitVectors(l.lowerDir,foot.clone().sub(knee).normalize());l.lower.quaternion.copy(l.upper.quaternion).invert().multiply(desired);l.paw.quaternion.copy(desired).invert().multiply(inverse);
    // 공중에서는 발목을 접었다가 디디기 전에 펴요.
    if(!f.contact){const u=((((phase-touch)%1)+1)%1-g.duty)/(1-g.duty);l.paw.rotation.x-=Math.sin(clamp(u,0,1)*Math.PI)*amount*(.16+.18*g.gallop);}
@@ -10244,7 +10257,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  function mutation(g,mut){g.userData.mutation=mut;if(!mut)return;g.traverse(o=>{if(!o.isMesh)return;o.material=o.material.clone();o.material.color.set(mut===1?'#c9aa5e':'#a6a5ce');o.material.metalness=mut===1?.65:.18;o.material.roughness=.4;});}
  // face: 정해 둔 쪽(라디안)을 보게 해요 — 너구리는 늘 화면 앞쪽(2026-12-18). 없으면 움직이는 쪽을 봐요
  // 동물 모양은 머리가 -z 쪽이고 place()는 z = -y 라서, 땅 위 방향 (dx, dy)를 보려면 rotation.y = atan2(-dx, dy) — face(화면 방향 yaw)는 -face (2026-12-18: 전에는 좌우가 거울처럼 뒤집혀 둘러보면 너구리가 반대로 돌았어요)
- function follow(o,x,y,z,time,moving,options,face){const prev=o.userData.previous,dt=prev?time-prev.time:0,dist=prev?Math.hypot(x-prev.x,y-prev.y):0,ease=dt>0&&dt<.2?1-Math.exp(-dt*14):1;place(o,x,y,z);if(face!=null){o.rotation.y=-face;}else if(prev&&dist>.001){const angle=Math.atan2(prev.x-x,y-prev.y),delta=Math.atan2(Math.sin(angle-o.rotation.y),Math.cos(angle-o.rotation.y));o.rotation.y+=delta*ease;}o.userData.previous={x,y,time};const speed=dt>0&&dt<.2&&dist<5?dist/dt:undefined;M.animate(o,time,moving,Object.assign({speed,airborne:z>.08},options));}
+ function follow(o,x,y,z,time,moving,options,face){const prev=o.userData.previous,dt=prev?time-prev.time:0,dist=prev?Math.hypot(x-prev.x,y-prev.y):0,ease=dt>0&&dt<.2?1-Math.exp(-dt*14):1;place(o,x,y,z);if(face!=null){o.rotation.y=-face;}else if(prev&&dist>.001){const angle=Math.atan2(prev.x-x,y-prev.y),delta=Math.atan2(Math.sin(angle-o.rotation.y),Math.cos(angle-o.rotation.y));o.rotation.y+=delta*ease;}o.userData.previous={x,y,time};const ok=dt>0&&dt<.2&&dist<5,speed=ok?dist/dt:undefined,vel=ok?{x:(x-prev.x)/dt,y:(y-prev.y)/dt}:undefined;M.animate(o,time,moving,Object.assign({speed,vel,airborne:z>.08},options));}
  function sync(st,v){
   const p=st.player,t=v.time||0,near=E.zoneAt(p.y),night=E.nightAmount(st.t),fp=v.mode===1&&!p.fly;
   for(let k=0;k<E.ZONES.length;k++)if(Math.abs((E.zoneStart(k)+E.zoneEnd(k))/2-p.y)<75)zone(k);
@@ -10252,7 +10265,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   for(const o of objects.values())o.visible=false;
   for(const o of labels.values())o.visible=false;facingLabels.length=0;
   const player=dynamic('player','raccoon',()=>M.animal('🦝',true));
-  const lift=p.fly?E.flyHeight(p.fly):E.jumpHeight(p);follow(player,p.x,p.y,lift,t,p.moving||st.onTread,st.onTread?{speed:2.4}:v.previewSpeed!=null?{speed:v.previewSpeed}:null,v.face);player.visible=!fp||!!v.mirror;player.rotation.z=p.fly?t*18:0;
+  const lift=p.fly?E.flyHeight(p.fly):E.jumpHeight(p);follow(player,p.x,p.y,lift,t,p.moving||st.onTread,Object.assign({crawl:!!p.crawl&&!lift},st.onTread?{speed:2.4}:v.previewSpeed!=null?{speed:v.previewSpeed}:null),v.face);player.visible=!fp||!!v.mirror;player.rotation.z=p.fly?t*18:0;
   if(p.carry){const egg=p.carry.egg,eg=dynamic('carried',egg.id+':'+egg.size,()=>M.egg(egg));place(eg,p.x+(fp?Math.sin(v.yaw||0)*.85:0),p.y+(fp?Math.cos(v.yaw||0)*.85:0),lift+(fp?.65:1.38));}
   for(const n of nests){if(Math.abs(n.p.y-p.y)>65)continue;const egg=st.zones[n.k].nests[n.i].egg;if(egg){const o=dynamic('egg'+n.k+'-'+n.i,egg.id+':'+egg.rarity+':'+egg.size,()=>M.egg(egg));place(o,n.p.x,n.p.y,.08);o.rotation.y=t*.12;}}
   for(let k=0;k<E.ZONES.length;k++){
@@ -11638,8 +11651,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   }
 
   // ---------- 조작: 키보드 ----------
-  var keys = { left: false, right: false, up: false, down: false };
-  var KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
+  var keys = { left: false, right: false, up: false, down: false, crawl: false };
+  var KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyC: 'crawl' };   // C를 누르고 있으면 엎드려 기어가요
   window.addEventListener('keydown', function (e) {
     U.unlock();
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -11665,19 +11678,22 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     var dir = KEYMAP[e.code];
     if (dir) keys[dir] = false;
   });
-  window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; });
+  window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = keys.crawl = false; });
 
   // ---------- 조작: 조이스틱 두 개(2026-12-18 부모님 요청으로 바꿈) ----------
   // 기본: 오른손 = 걷기 — 화면 기준 ⬆⬇⬅➡ 그대로 가고, 너구리는 늘 화면 앞(위)을 본 채 옆걸음 · 뒷걸음(돌지 않아요).
-  //       왼손 = 둘러보기 — 너구리는 제자리, ⬅➡로 화면이 돌고(손을 떼도 그대로), ⬆ 하늘 · ⬇ 땅을 봐요(손을 떼면 천천히 제자리).
+  //       왼손 = 둘러보기 — 너구리는 제자리, ⬅➡로 화면이 돌고(손을 떼도 그대로), ⬆⬇는 살짝 하늘 · 땅을 보고 끝까지 밀면 ⬆ 점프 · ⬇ 엎드려 기어가기(절반 빠르기).
   //       두 조이스틱 모두 그쪽 아무 데나 누르면 거기 생기고, 멀리 밀면 따라와요. 1인칭 · 3인칭 같아요. ⏸에서 걷는 손을 바꿀 수 있어요(profile.walk)
   var stickEl = $('#stick'), lookEl = $('#lookStick');
   var joy = { el: stickEl, knob: stickEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, two: false };
-  var look = { el: lookEl, knob: lookEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false };
+  var look = { el: lookEl, knob: lookEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, crawl: false, jumped: false };
   var JOY_R = 56, JOY_FOLLOW = 1.35, PAD_GRAB = 104;
   var MOVE_EASE = 16;                                  // 걷기를 살짝 부드럽게
   var LOOK_YAW = 2.3, LOOK_DEAD = 0.14;                // 둘러보기: 끝까지 밀면 1초에 약 130° 돌아요
-  var PITCH_UP = 0.85, PITCH_DOWN = 0.8, PITCH_IN = 9, PITCH_BACK = 2.2;   // 하늘 · 땅 보기(라디안) · 따라가기 · 손 떼면 돌아오는 빠르기
+  // 하늘 · 땅 보기는 살짝만, 천천히(2026-12-18 부모님: 「위 아래가 너무 빨리 … 약간만」) — 라디안 · 따라가기 · 손 떼면 돌아오는 빠르기
+  var PITCH_UP = 0.3, PITCH_DOWN = 0.26, PITCH_IN = 3.2, PITCH_BACK = 2.2;
+  // 둘러보기를 위 · 아래 끝(반지름의 80%)까지 밀면: ⬆ 점프(한 번) · ⬇ 엎드려 기어가기(절반 빠르기, 밀고 있는 동안). 위아래로 더 많이 밀었을 때만
+  var LOOK_EDGE = 0.8, LOOK_EDGE_OFF = 0.6;
   var moveIn = { mx: 0, my: 0 };
   function lookAxis(v) { var a = Math.min(1, Math.abs(v)); return a <= LOOK_DEAD ? 0 : (v < 0 ? -1 : 1) * Math.pow((a - LOOK_DEAD) / (1 - LOOK_DEAD), 1.5); }
   function leftWalk() { return !!(profile && profile.walk === 'L'); }   // 기본은 오른손 걷기(2026-12-18) — 앞 판의 hand는 쓰지 않아요
@@ -11712,7 +11728,16 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     }
     var k = d > JOY_R ? JOY_R / d : 1;
     s.knob.style.transform = 'translate(calc(-50% + ' + (dx * k) + 'px), calc(-50% + ' + (dy * k) + 'px))';
-    if (s === look) { s.mx = lookAxis(dx / JOY_R); s.my = lookAxis(-dy / JOY_R); return; }   // 둘러보기는 민 만큼 고르게
+    if (s === look) {                                  // 둘러보기는 민 만큼 고르게
+      var vy = Math.max(-1, Math.min(1, -dy / JOY_R)), upright = Math.abs(dy) > Math.abs(dx);
+      s.mx = lookAxis(dx / JOY_R);
+      s.my = lookAxis(Math.max(-1, Math.min(1, vy / LOOK_EDGE)));   // 끝 바로 앞에서 하늘 · 땅 보기가 가장 커요
+      if (vy >= LOOK_EDGE && upright) { if (!s.jumped) { s.jumped = true; doJump(); } } else if (vy < LOOK_EDGE_OFF) s.jumped = false;
+      if (vy <= -LOOK_EDGE && upright) s.crawl = true; else if (vy > -LOOK_EDGE_OFF) s.crawl = false;
+      s.el.classList.toggle('edge-up', vy >= LOOK_EDGE && upright);
+      s.el.classList.toggle('edge-down', s.crawl);
+      return;
+    }
     var v = E.stickInput(dx, dy, JOY_R); s.mx = v.mx; s.my = v.my;
   }
   canvas.addEventListener('pointerdown', function (e) {
@@ -11728,8 +11753,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     else if (e.pointerId === joy.id) tilt(joy, e.clientX, e.clientY);
   });
   function stickReset(s) {
-    s.id = null; s.mx = s.my = 0;
-    s.el.classList.remove('on');
+    s.id = null; s.mx = s.my = 0; s.crawl = s.jumped = false;
+    s.el.classList.remove('on', 'edge-up', 'edge-down');
     var css = s.el.style;
     css.left = css.top = css.right = css.bottom = css.margin = '';
     s.knob.style.transform = 'translate(-50%,-50%)';
@@ -12038,7 +12063,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     modalOpen = true;
     onModalClose = opts.onClose || null;
     sticksReset(); stickEl.hidden = lookEl.hidden = true;
-    keys.left = keys.right = keys.up = keys.down = false;
+    keys.left = keys.right = keys.up = keys.down = keys.crawl = false;
     panel.scrollTop = 0;
   }
   function closeModal() {
@@ -12172,7 +12197,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // ---------- 놀이 방법 ----------
   var HELP_HTML =
     '<h2>🥚 이렇게 놀아요</h2><ol class="help">' +
-    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>오른손</b>은 <b>걷기</b> — 오른쪽 아무 데나 누르면 동그라미가 생겨요. ⬆⬇⬅➡ 민 쪽으로 그대로 가고, 너구리는 늘 앞을 보며 옆걸음 · 뒷걸음해요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>왼손</b>은 <b>둘러보기</b> — ⬅➡로 화면이 돌고, ⬆ 하늘 · ⬇ 땅을 봐요(손을 떼면 천천히 제자리). ⚡대시 · 🦘점프는 왼쪽에 있어요. ⏸에서 <b>걷는 손</b>을 바꿀 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
+    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>오른손</b>은 <b>걷기</b> — 오른쪽 아무 데나 누르면 동그라미가 생겨요. ⬆⬇⬅➡ 민 쪽으로 그대로 가고, 너구리는 늘 앞을 보며 옆걸음 · 뒷걸음해요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>왼손</b>은 <b>둘러보기</b> — ⬅➡로 화면이 돌고, ⬆⬇로 살짝 하늘 · 땅을 봐요. <b>끝까지 밀면</b> ⬆ 🦘 점프, ⬇ 🐾 엎드려 기어가요(절반 빠르기 · 키보드는 C). ⚡대시 · 🦘점프는 왼쪽에 있어요. ⏸에서 <b>걷는 손</b>을 바꿀 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
     '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 잠깐 빨라져요(다시 차면 또 써요). 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
     '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 <b>🥚 알 줍기</b> 단추(스페이스)를 눌러요.</div></li>' +
     '<li><span>🚧</span><div><b>울타리는 문으로 드나들어요</b><br>구역 앞 · 뒤에 울타리가 있어요. <b>가운데 문</b>으로 다니거나 <b>🦘 점프</b>해서 넘어요. 엄마 동물은 점프를 못 해서 문으로 돌아와요.</div></li>' +
@@ -13828,6 +13853,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
           var sn = Math.sin(view.yaw), cs = Math.cos(view.yaw);
           input = { mx: sn * input.my + cs * input.mx, my: cs * input.my - sn * input.mx };
         }
+        if (!forced && (look.crawl || keys.crawl)) input = { mx: input.mx, my: input.my, crawl: true };   // 🐾 엎드려 기어가기(절반 빠르기)
         view.face = view.yaw;                          // 너구리는 늘 화면 앞쪽을 봐요(js/draw-3d.js)
         var ev = E.update(st, dt, input);
         if (ev.length) handleEvents(ev);
