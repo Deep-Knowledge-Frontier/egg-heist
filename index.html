@@ -157,8 +157,7 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 #stick.on, #lookStick.on { opacity: 1; background: rgba(40,28,12,0.3); }
 #lookStick.on { background: rgba(31,111,168,0.45); }
 #stick::before, #lookStick::before { content: '▲\A◀      ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,0.85); font-size: 17px; line-height: 2.2; }
-#lookStick::before { content: '👀\A◀      ▶\A둘러보기'; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
-#lookStick .knob { display: none; }   /* 둘러보기는 배그처럼 손가락으로 민 만큼(동그라미는 자리 안내) */
+#lookStick::before { content: '하늘\A◀  👀  ▶\A땅'; font-size: 15px; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }   /* 둘러보기 조이스틱: ⬅➡ 돌기 · ⬆ 하늘 · ⬇ 땅 */
 #stick .knob, #lookStick .knob {
   position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
   background: rgba(255,255,255,0.75); border: 3px solid rgba(90,52,24,0.6);
@@ -250,7 +249,7 @@ button:active { transform: translateY(2px); }
 .panel button.wide { display: block; width: 100%; margin-top: 8px; }
 .panel button.wide.armed { background: #ff8fa3; font-size: 16px; }
 
-/* 놀이 시간 잠금 · 어른 메뉴 */
+/* 놀이 시간 잠금 · 부모님 메뉴 */
 .time-note { margin: 0 0 10px; font-size: 16px; font-weight: 800; color: #1f5f8a; }
 .time-note b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .lockscreen .lock-ic { font-size: 64px; line-height: 1.1; margin-top: 4px; }
@@ -259,7 +258,7 @@ button:active { transform: translateY(2px); }
 .lock-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .panel .lock-grid button { font-size: 20px; }
 .lock-grid.three { grid-template-columns: repeat(3, 1fr); }
-/* 💾 기록 되돌리기(어른 메뉴) */
+/* 💾 기록 되돌리기(부모님 메뉴) */
 .backup-box { margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: #fff8e6; border: 2px solid #ecd39a; text-align: left; }
 .backup-box b { font-size: 17px; }
 .backup-box small { color: #7a6440; margin-left: 4px; }
@@ -558,8 +557,8 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
 .panel .hands button.on { background: #ffe066; }
 
 /* ===== 조이스틱 두 개 =====
-   기본(2026-12-18 배그처럼): body.lefty — 왼쪽 = 걷기(#stick), 오른쪽 = 둘러보기(#lookStick) · 단추는 둘러보기 쪽.
-   「걷는 손 = 오른손」을 고르면 lefty가 빠지고 좌우가 통째로 바뀌어요.
+   기본(2026-12-18 부모님 요청): 오른쪽 = 걷기(#stick), 왼쪽 = 둘러보기(#lookStick) · 단추는 둘러보기 쪽.
+   「걷는 손 = 왼손」을 고르면 body.lefty가 붙고 좌우가 통째로 바뀌어요.
    --x: 단추 쪽 끝에서 띄운 거리, --y: 아래에서 띄운 거리 */
 body { --stick: 128px; --stick-in: 30px; --stick-up: 40px; }
 .act { --x: 20px; --y: 184px; }
@@ -631,6 +630,20 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 #stick, #lookStick { border-color: #e2dec58c; background: #13271d59; }
 #stick .knob, #lookStick .knob { background: radial-gradient(circle at 35% 30%,#e9e4d2,#9eaa98); box-shadow: 0 5px 12px #0005; }
 .logo .coon canvas { width: 84px; height: 84px; vertical-align: middle; }
+
+/* 📚 공부하고 놀기 */
+.lock-study { font-size: 1.05rem; margin: .4rem 0; }
+.study-key { font: 700 1.6rem/1.2 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: .08em; text-align: center; padding: .6rem .4rem; margin: .3rem 0; border-radius: 12px; background: rgba(255,255,255,.75); color: #3a2a12; user-select: all; -webkit-user-select: all; }
+
+/* 🎮 놀이 규칙 고르기 · 잠금 화면 둘 중 하나 */
+.rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.panel .rule-grid button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 16px; padding: 8px 6px; }
+.panel .rule-grid button small { font-size: 12px; font-weight: 800; opacity: .8; }
+.panel .rule-grid button.on { background: #ffe066; }
+.panel .rule-grid button:last-child { grid-column: 1 / -1; }
+.lock-choice { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 6px; }
+.panel .lock-choice button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px; font-size: 20px; }
+.panel .lock-choice button small { font-size: 14px; font-weight: 700; line-height: 1.35; opacity: .9; }
 
 </style>
   <link rel="manifest" href="manifest.webmanifest">
@@ -712,8 +725,9 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       <p id="titleTime" class="time-note" hidden></p>
       <div class="title-btns">
         <button id="titleHelp" class="secondary" type="button">📖 놀이 방법</button>
+        <button id="titleTicket" type="button" hidden>🎟 공부 표 넣기</button>
         <button id="titleImport" class="secondary" type="button">📥 기록 받기</button>
-        <button id="titleAdult" class="secondary" type="button" aria-label="어른 메뉴 (놀이 시간)">🔒 어른</button>
+        <button id="titleAdult" class="secondary" type="button" aria-label="부모님 메뉴 (놀이 시간)">🔒 부모님</button>
       </div>
     </div>
   </div>
@@ -2353,6 +2367,14 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
  * - 다 쓰면 잠겨요. 어른이 비밀번호 4자리로 「오늘 시간 더 주기」를 해야 더 놀아요.
  * - 어른은 하루 시간을 바꾸거나 「제한 없이」로 끌 수 있어요. 기기 하나(주소 하나)에 하나 — 사람을 바꿔도 같아요.
  * - 비밀번호를 잊으면: 화면의 「물음 번호」 6자리 → 컴퓨터의 tools/lock-reset.js가 「답 번호」를 알려 줘요.
+ * - 공부하고 놀기(study, 2026-12-18 어른: 「영어와 수학 공부를 어느 정도 하면 … 확실히 알고 학습한 후에」 · 과목마다 15분):
+ *   날마다 잠긴 채로 시작하고, 살금살금 영어 · 수학 앱에서 오늘 확인 문제를 통과하면 나오는 「표 번호」 6자리를 넣으면 과목마다 15분.
+ *   표 번호 = HMAC-SHA256(잇는 번호, 'egg-study/1/<과목>/<날짜>')의 앞 4바이트(큰 쪽 먼저) % 1000000, 6자리.
+ *   잇는 번호(skey, 12글자)는 어른 메뉴에서 만들어 공부 앱 어른 화면에 한 번 넣어요. 서버 없이 같은 번호를 아는 앱끼리만 맞아요.
+ *   (아이패드 홈 화면 앱은 앱마다 저장이 따로라 링크로 넘기지 않고 번호를 넣어요.) 과목마다 하루 한 번만.
+ * - 놀이 규칙 고르기(2026-12-18 부모님: 「수학과 영어 공부를 선택해서 할지 부모님 허락을 맡아서 할지 선택할 수 있게」):
+ *   'study' 공부하고 놀기 · 'ask' 부모님 허락 · 'both' 둘 중 하나(아이가 공부 표를 넣거나 부모님 허락을 받아요) · 'auto' 날마다 저절로 · 'free' 제한 없이.
+ *   표 하나에 주는 시간(smin)은 15분 또는 30분(부모님이 골라요, 처음 15분). 부모님 허락은 got에 'parent'로 그날 한 번 적어요.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -2369,6 +2391,13 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   var WARN = [10, 5, 1];              // 이만큼 남았을 때 알려 줘요(분)
   var STOP_DAY = '2026-12-13';        // 이날은 하루 시간 없이 시작해요(어른이 「지금 멈추게 해줘」) — 어른이 준 시간만 놀아요
   var PIN_LEN = 4, ASK_LEN = 6;
+  var STUDY_MIN = 15;                  // 공부 표 하나에 주는 시간(분) — 처음 값
+  var STUDY_CHOICES = [15, 30];        // 부모님이 고르는 표 하나의 시간(분)
+  var RULES = ['study', 'ask', 'both', 'auto', 'free'];
+  var SUBJECTS = ['en', 'math'];       // 표를 주는 과목
+  var SUBJECT_NAME = { en: '영어', math: '수학' };
+  var KEY_ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', KEY_LEN = 12;   // 잇는 번호: 헷갈리는 0 · 1 · O · I 없이 12글자(60비트)
+  var TICKET_LEN = 6;
 
   function fnv(str) {
     var h = 0x811c9dc5;
@@ -2389,13 +2418,17 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   // pin: 비밀번호를 바꾼 글자(숫자 그대로는 저장하지 않아요) · daily: 하루 놀이 시간(분, 0 = 제한 없음)
   // day: 지금 세고 있는 날짜 · used: 그날 논 시간(밀리초) · extra: 그날 어른이 더 준 시간(밀리초)
   // rule: 규칙 판(RULE) — v는 1 그대로라 앞 판 게임도 이 저장을 읽어요 · ask: 날마다 어른 허락을 받아야 놀아요
-  function fresh() { return { v: 1, rule: RULE, pin: null, daily: DAILY, ask: true, day: null, used: 0, extra: 0 }; }
+  // study: 공부하고 놀기 · got: 그날 표를 받은 과목 · skey: 공부 앱과 잇는 번호
+  function fresh() { return { v: 1, rule: RULE, pin: null, daily: DAILY, ask: true, day: null, used: 0, extra: 0, study: false, got: [], skey: null, smin: STUDY_MIN }; }
   function parse(text) {
     var o = null;
     try { o = JSON.parse(text); } catch (e) { o = null; }
     if (!o || typeof o !== 'object' || o.v !== 1) return fresh();
     var L = fresh();                  // 앞 판의 저장(until · from)은 비밀번호만 이어받아요
     if (typeof o.pin === 'string' && /^[0-9a-z]{2,16}$/.test(o.pin)) L.pin = o.pin;
+    L.study = o.study === true;
+    L.skey = normKey(o.skey);
+    if (STUDY_CHOICES.indexOf(o.smin) >= 0) L.smin = o.smin;
     var d = num(o.daily);
     // 이 규칙 판에서 어른이 고른 하루 시간 · 허락 켜고 끄기만 이어받아요.
     // 앞 판 저장(1시간 · 제한 없음 · 어른이 고른 시간)은 30분 + 매일 허락으로 맞춰요
@@ -2407,10 +2440,11 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
       L.day = o.day;
       L.used = Math.max(0, num(o.used) || 0);
       L.extra = Math.max(0, num(o.extra) || 0);
+      if (Array.isArray(o.got)) SUBJECTS.concat(['parent']).forEach(function (k) { if (o.got.indexOf(k) >= 0) L.got.push(k); });
     }
     return L;
   }
-  function stringify(L) { return JSON.stringify({ v: 1, rule: RULE, pin: L.pin, daily: L.daily, ask: L.ask, day: L.day, used: L.used, extra: L.extra }); }
+  function stringify(L) { return JSON.stringify({ v: 1, rule: RULE, pin: L.pin, daily: L.daily, ask: L.ask, day: L.day, used: L.used, extra: L.extra, study: !!L.study, got: L.got || [], skey: L.skey || null, smin: L.smin || STUDY_MIN }); }
 
   // ---------- 비밀번호 ----------
   function validPin(pin) { return typeof pin === 'string' && /^\d{4}$/.test(pin); }
@@ -2433,11 +2467,11 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   // 날짜를 앞으로 넘겼을 때만 새 날이에요(시계를 뒤로 돌려도 다시 채워지지 않아요)
   function newDay(L, now) { return L.day == null || dayKey(now) > L.day; }
   function roll(L, now) {
-    if (newDay(L, now)) { L.day = dayKey(now); L.used = 0; L.extra = 0; }
+    if (newDay(L, now)) { L.day = dayKey(now); L.used = 0; L.extra = 0; L.got = []; }
   }
   function limited(L) { return L.daily > 0; }
-  // 날마다 처음부터 주는 시간: 매일 허락이면 0(어른이 허락할 때 하루 시간을 줘요)
-  function base(L, day) { return day === STOP_DAY || L.ask ? 0 : L.daily * MIN; }
+  // 날마다 처음부터 주는 시간: 매일 허락 · 공부하고 놀기면 0(어른 허락 · 공부 표로 시간을 받아요)
+  function base(L, day) { return day === STOP_DAY || L.ask || L.study ? 0 : L.daily * MIN; }
   function allow(L) { return base(L, L.day) + L.extra; }
   // 남은 시간(밀리초). 제한 없으면 Infinity, 다 썼으면 0
   function left(L, now) {
@@ -2468,15 +2502,87 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   // ---------- 매일 어른 허락 ----------
   // 오늘 어른이 허락(또는 시간 더 주기)을 했나요
   function allowed(L, now) { return !newDay(L, now) && L.extra > 0; }
-  // 잠긴 까닭: 'free' 제한 없음 · 'ok' 놀 수 있어요 · 'ask' 오늘 아직 허락 전 · 'done' 오늘 시간을 다 썼어요
+  // 오늘 부모님이 「오늘 놀아도 돼요」를 눌렀나요(공부 표와 따로 세요)
+  function approved(L, now) { return !newDay(L, now) && L.got.indexOf('parent') >= 0; }
+  // 잠긴 까닭: 'free' 제한 없음 · 'ok' 놀 수 있어요 · 'ask' 오늘 아직 허락 전 · 'study' 공부 표를 더 받을 수 있어요
+  //          'both' 공부 표나 부모님 허락 중 하나를 고를 수 있어요 · 'done' 오늘 시간을 다 썼어요
   function why(L, now) {
     if (!limited(L)) return 'free';
     if (left(L, now) > 0) return 'ok';
-    return L.ask && !allowed(L, now) ? 'ask' : 'done';
+    var s = L.study && studyLeft(L, now).length > 0;
+    var a = L.ask && (L.study ? !approved(L, now) : !allowed(L, now));
+    return s && a ? 'both' : s ? 'study' : a ? 'ask' : 'done';
   }
   // 「오늘 놀아도 돼요」: 그날 하루 시간만큼 놀게 해요
-  function allowToday(L, now) { addTime(L, L.daily > 0 ? L.daily : DAILY, now); }
+  function allowToday(L, now) { addTime(L, L.daily > 0 ? L.daily : DAILY, now); if (L.got.indexOf('parent') < 0) L.got.push('parent'); }
+  // 놀이 규칙: 지금 규칙 · 바꾸기
+  function ruleOf(L) { return !limited(L) ? 'free' : L.study && L.ask ? 'both' : L.study ? 'study' : L.ask ? 'ask' : 'auto'; }
+  function setRule(L, rule, now) {
+    if (RULES.indexOf(rule) < 0) return false;
+    roll(L, now);
+    if (rule === 'free') { L.daily = 0; return true; }
+    if (!(L.daily > 0)) L.daily = DAILY;
+    L.study = rule === 'study' || rule === 'both';
+    L.ask = rule === 'ask' || rule === 'both';
+    return true;
+  }
+  function setStudyMin(L, m) { if (STUDY_CHOICES.indexOf(m) < 0) return false; L.smin = m; return true; }
+  function studyMin(L) { return STUDY_CHOICES.indexOf(L.smin) >= 0 ? L.smin : STUDY_MIN; }
   function setAsk(L, on, now) { roll(L, now); L.ask = !!on; }
+
+  // ---------- 공부하고 놀기 ----------
+  // 켜면 공부하고 놀기만(부모님 허락은 끔 · 시간 제한도 켜요), 끄면 공부 표만 꺼요. 둘 다는 setRule(L, 'both')
+  function setStudy(L, on, now) { if (on) setRule(L, 'study', now); else { roll(L, now); L.study = false; } }
+  // 오늘 아직 표를 안 받은 과목
+  function studyLeft(L, now) { return newDay(L, now) ? SUBJECTS.slice() : SUBJECTS.filter(function (k) { return L.got.indexOf(k) < 0; }); }
+  function studyGot(L, now) { return newDay(L, now) ? [] : SUBJECTS.filter(function (k) { return L.got.indexOf(k) >= 0; }); }
+  // 표 하나: 그 과목이 오늘 처음이면 15분을 더해요
+  function redeem(L, subject, now) {
+    if (SUBJECTS.indexOf(subject) < 0) return false;
+    roll(L, now);
+    if (L.got.indexOf(subject) >= 0) return false;
+    L.got.push(subject);
+    L.used = Math.min(L.used, allow(L));
+    L.extra += studyMin(L) * MIN;
+    return true;
+  }
+  // 잇는 번호: 대문자로 · 띄어쓰기와 - 는 빼고, 12글자가 맞으면 그 글자, 아니면 null
+  function normKey(text) {
+    if (typeof text !== 'string') return null;
+    var s = text.toUpperCase().replace(/[\s-]/g, '');
+    if (s.length !== KEY_LEN) return null;
+    for (var i = 0; i < s.length; i++) if (KEY_ABC.indexOf(s[i]) < 0) return null;
+    return s;
+  }
+  function newKey(bytes) {           // bytes: 무작위 바이트 12개(crypto.getRandomValues)
+    var s = '';
+    for (var i = 0; i < KEY_LEN; i++) s += KEY_ABC[bytes[i] & 31];
+    return s;
+  }
+  function fmtKey(k) { return k ? k.slice(0, 4) + '-' + k.slice(4, 8) + '-' + k.slice(8, 12) : ''; }
+  // 표 번호(6자리) — 공부 앱도 똑같이 계산해요. subtle: crypto.subtle
+  function ticketCode(subtle, key, subject, day) {
+    var enc = new TextEncoder();
+    return subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']).then(function (k) {
+      return subtle.sign('HMAC', k, enc.encode('egg-study/1/' + subject + '/' + day));
+    }).then(function (sig) {
+      var b = new Uint8Array(sig), n = ((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3];
+      return digits(n, TICKET_LEN);
+    });
+  }
+  // 넣은 번호가 오늘 어느 과목 표인지: { ok, subject } · 아니면 { ok:false, why: 'nokey' | 'bad' | 'used', subject }
+  function checkTicket(subtle, L, code, now) {
+    if (!L.skey) return Promise.resolve({ ok: false, why: 'nokey' });
+    if (!/^\d{6}$/.test(String(code))) return Promise.resolve({ ok: false, why: 'bad' });
+    var day = dayKey(now);
+    if (L.day && day < L.day) day = L.day;   // 시계를 어제로 돌려도 어제 표(이미 받은 표)는 다시 안 맞아요
+    return Promise.all(SUBJECTS.map(function (k) { return ticketCode(subtle, L.skey, k, day); })).then(function (codes) {
+      var i = codes.indexOf(String(code));
+      if (i < 0) return { ok: false, why: 'bad' };
+      var subject = SUBJECTS[i];
+      return studyGot(L, now).indexOf(subject) >= 0 ? { ok: false, why: 'used', subject: subject } : { ok: true, subject: subject };
+    });
+  }
   // 지난번 남은 시간 → 지금 남은 시간 사이에 넘은 알림(분). 여러 개를 한꺼번에 넘으면 가장 작은 것. 없으면 0
   function warnAt(prev, cur) {
     if (prev == null || !isFinite(prev) || !isFinite(cur) || cur <= 0) return 0;
@@ -2523,6 +2629,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
     validPin: validPin, hasPin: hasPin, setPin: setPin, checkPin: checkPin,
     dayKey: dayKey, limited: limited, play: play, addTime: addTime, setDaily: setDaily, unlimit: unlimit, stopToday: stopToday, left: left, locked: locked, warnAt: warnAt,
     allowed: allowed, why: why, allowToday: allowToday, setAsk: setAsk,
+    STUDY_MIN: STUDY_MIN, STUDY_CHOICES: STUDY_CHOICES, RULES: RULES, approved: approved, ruleOf: ruleOf, setRule: setRule, setStudyMin: setStudyMin, studyMin: studyMin, SUBJECTS: SUBJECTS, SUBJECT_NAME: SUBJECT_NAME, TICKET_LEN: TICKET_LEN,
+    setStudy: setStudy, studyLeft: studyLeft, studyGot: studyGot, redeem: redeem, normKey: normKey, newKey: newKey, fmtKey: fmtKey, ticketCode: ticketCode, checkTicket: checkTicket,
     fmtLeft: fmtLeft, label: label,
     newAsk: newAsk, answer: answer, checkAnswer: checkAnswer, reset: reset, newSum: newSum
   };
@@ -10134,7 +10242,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  function dynamic(id,key,create){let o=objects.get(id);if(!o||o.userData.assetKey!==key){if(o){scene.remove(o);M.disposeObject(o);}o=create();o.name=id;o.userData.assetKey=key;objects.set(id,o);scene.add(o);}o.visible=true;return o;}
  function caption(id,str,x,y,h,width){let o=labels.get(id);if(!o||o.userData.text!==str){if(o){scene.remove(o);o.geometry.dispose();o.material.map.dispose();o.material.dispose();}o=label(str,width||2.5);o.userData.text=str;labels.set(id,o);scene.add(o);}place(o,x,y,h);o.visible=true;facingLabels.push(o);}
  function mutation(g,mut){g.userData.mutation=mut;if(!mut)return;g.traverse(o=>{if(!o.isMesh)return;o.material=o.material.clone();o.material.color.set(mut===1?'#c9aa5e':'#a6a5ce');o.material.metalness=mut===1?.65:.18;o.material.roughness=.4;});}
- function follow(o,x,y,z,time,moving,options){const prev=o.userData.previous,dt=prev?time-prev.time:0,dist=prev?Math.hypot(x-prev.x,y-prev.y):0;place(o,x,y,z);if(prev&&dist>.001){const angle=Math.atan2(x-prev.x,y-prev.y),delta=Math.atan2(Math.sin(angle-o.rotation.y),Math.cos(angle-o.rotation.y));o.rotation.y+=delta*(dt>0&&dt<.2?1-Math.exp(-dt*14):1);}o.userData.previous={x,y,time};const speed=dt>0&&dt<.2&&dist<5?dist/dt:undefined;M.animate(o,time,moving,Object.assign({speed,airborne:z>.08},options));}
+ // face: 정해 둔 쪽(라디안)을 보게 해요 — 너구리는 늘 화면 앞쪽(2026-12-18). 없으면 움직이는 쪽을 봐요
+ function follow(o,x,y,z,time,moving,options,face){const prev=o.userData.previous,dt=prev?time-prev.time:0,dist=prev?Math.hypot(x-prev.x,y-prev.y):0,ease=dt>0&&dt<.2?1-Math.exp(-dt*14):1;place(o,x,y,z);if(face!=null){o.rotation.y=face;}else if(prev&&dist>.001){const angle=Math.atan2(x-prev.x,y-prev.y),delta=Math.atan2(Math.sin(angle-o.rotation.y),Math.cos(angle-o.rotation.y));o.rotation.y+=delta*ease;}o.userData.previous={x,y,time};const speed=dt>0&&dt<.2&&dist<5?dist/dt:undefined;M.animate(o,time,moving,Object.assign({speed,airborne:z>.08},options));}
  function sync(st,v){
   const p=st.player,t=v.time||0,near=E.zoneAt(p.y),night=E.nightAmount(st.t),fp=v.mode===1&&!p.fly;
   for(let k=0;k<E.ZONES.length;k++)if(Math.abs((E.zoneStart(k)+E.zoneEnd(k))/2-p.y)<75)zone(k);
@@ -10142,7 +10251,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   for(const o of objects.values())o.visible=false;
   for(const o of labels.values())o.visible=false;facingLabels.length=0;
   const player=dynamic('player','raccoon',()=>M.animal('🦝',true));
-  const lift=p.fly?E.flyHeight(p.fly):E.jumpHeight(p);follow(player,p.x,p.y,lift,t,p.moving||st.onTread,st.onTread?{speed:2.4}:v.previewSpeed!=null?{speed:v.previewSpeed}:null);player.visible=!fp||!!v.mirror;player.rotation.z=p.fly?t*18:0;
+  const lift=p.fly?E.flyHeight(p.fly):E.jumpHeight(p);follow(player,p.x,p.y,lift,t,p.moving||st.onTread,st.onTread?{speed:2.4}:v.previewSpeed!=null?{speed:v.previewSpeed}:null,v.face);player.visible=!fp||!!v.mirror;player.rotation.z=p.fly?t*18:0;
   if(p.carry){const egg=p.carry.egg,eg=dynamic('carried',egg.id+':'+egg.size,()=>M.egg(egg));place(eg,p.x+(fp?Math.sin(v.yaw||0)*.85:0),p.y+(fp?Math.cos(v.yaw||0)*.85:0),lift+(fp?.65:1.38));}
   for(const n of nests){if(Math.abs(n.p.y-p.y)>65)continue;const egg=st.zones[n.k].nests[n.i].egg;if(egg){const o=dynamic('egg'+n.k+'-'+n.i,egg.id+':'+egg.rarity+':'+egg.size,()=>M.egg(egg));place(o,n.p.x,n.p.y,.08);o.rotation.y=t*.12;}}
   for(let k=0;k<E.ZONES.length;k++){
@@ -10170,8 +10279,11 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
  }
  function cameraFor(v,st){const c=v._camera||(v._camera=new T.PerspectiveCamera(52,1,.08,1000)),p=st.player,yaw=v.yaw||0,fp=v.mode===1&&!p.fly,lift=p.fly?E.flyHeight(p.fly):E.jumpHeight(p);
   c.aspect=v.w/v.h;c.fov=(fp?67:52)+(v.boost||0)*7;c.updateProjectionMatrix();
-  if(fp){const back=v.mirror?.1:.28,bob=p.moving?Math.sin(v.time*11)*.035:0;c.position.set(p.x-Math.sin(yaw)*back,1.5+lift+bob,-p.y+Math.cos(yaw)*back);c.lookAt(c.position.x+Math.sin(yaw)*12,c.position.y-1.1,c.position.z-Math.cos(yaw)*12);}
-  else{const zoom=v.zoom||1,dist=(v.w<v.h?11.8:10.5)*zoom,x=v.camX==null?p.x:v.camX,y=v.camY==null?p.y:v.camY;c.position.set(x-Math.sin(yaw)*dist,1+(5.3*zoom)+lift*.25,-y+Math.cos(yaw)*dist);c.lookAt(x, .8+lift*.3,-y-1.5*zoom);}
+  if(fp){const back=v.mirror?.1:.28,bob=p.moving?Math.sin(v.time*11)*.035:0;c.position.set(p.x-Math.sin(yaw)*back,1.5+lift+bob,-p.y+Math.cos(yaw)*back);const ph=Math.max(-1.3,Math.min(1.3,Math.atan2(-1.1,12)+(v.mirror?0:(v.pitch||0)))),cp=Math.cos(ph);c.lookAt(c.position.x+Math.sin(yaw)*12*cp,c.position.y+Math.sin(ph)*12,c.position.z-Math.cos(yaw)*12*cp);}
+  // 3인칭 하늘 · 땅 보기(v.pitch, 2026-12-18): 너구리 앞 점을 가운데로 카메라가 위아래로 돌고(땅 = 내려다보기), 땅에 닿을 만큼 내려오면 그다음은 고개를 들어 하늘을 봐요
+  else{const zoom=v.zoom||1,dist=(v.w<v.h?11.8:10.5)*zoom,x=v.camX==null?p.x:v.camX,y=v.camY==null?p.y:v.camY,a=1.5*zoom,sy=Math.sin(yaw),cy=Math.cos(yaw),tx=x+sy*a,ty=.8+lift*.3,tz=-y-cy*a,hz=dist+a,vt=1+(5.3*zoom)+lift*.25-ty,R=Math.hypot(hz,vt),e0=Math.atan2(vt,hz),want=e0-(v.mirror?0:(v.pitch||0)),LOW=.07,e=Math.max(LOW,Math.min(1.35,want)),up=want<LOW?(LOW-want)*1.4:0;
+   c.position.set(tx-sy*Math.cos(e)*R,ty+Math.sin(e)*R,tz+cy*Math.cos(e)*R);
+   if(up>0){const el=-e+up,ce=Math.cos(el);c.lookAt(c.position.x+sy*ce*R,c.position.y+Math.sin(el)*R,c.position.z-cy*ce*R);}else c.lookAt(tx,ty,tz);}
   if(v.shake){c.position.x+=Math.sin(v.time*39)*v.shake*.12;c.position.y+=Math.cos(v.time*32)*v.shake*.1;}
   c.updateMatrixWorld();return c;
  }
@@ -11200,12 +11312,12 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
 
     // ---------- 소리 · 영어 설정(멈춤 창) ----------
     var SETTINGS = [['music', '🎵', '음악'], ['voice', '🗣️', '영어 읽기'], ['cards', '🃏', '단어 카드'], ['english', '🔤', '영어 이름']];
-    var PARENT = { voice: '영어 읽기', cards: '단어 카드', english: '영어 이름' };   // 영어 공부 설정: 끄기는 어른만
+    var PARENT = { voice: '영어 읽기', cards: '단어 카드', english: '영어 이름' };   // 영어 공부 설정: 끄기는 부모님만
     function toggleText(key) { return on(key) ? '켜짐' + (PARENT[key] ? ' 🔒' : '') : '꺼짐'; }
     function settingsHtml() {
       return '<div class="toggles">' + SETTINGS.map(function (s) {
         return '<button type="button" data-set="' + s[0] + '" class="' + (on(s[0]) ? 'on' : 'off') + '">' + s[1] + ' ' + s[2] + ' <b>' + toggleText(s[0]) + '</b></button>';
-      }).join('') + '</div><p class="muted small">🔒 영어 설정은 어른만 끌 수 있어요.</p>';
+      }).join('') + '</div><p class="muted small">🔒 영어 설정은 부모님만 끌 수 있어요.</p>';
     }
     function setKey(key, value) { h.store[key] = value; h.writeStore(); apply(); }
     function apply() {
@@ -11365,6 +11477,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (typeof p.updated === 'number' && isFinite(p.updated)) out.updated = p.updated;
     if (p.view === 1 || p.view === 3) out.view = p.view;
     if (p.hand === 'L' || p.hand === 'R') out.hand = p.hand;
+    if (p.walk === 'L' || p.walk === 'R') out.walk = p.walk;
     return out;
   }
   function keepBefore(ls) { try { if (root.EggBackup) root.EggBackup.keep(ls, 'moved', Date.now()); } catch (e) {} }
@@ -11457,7 +11570,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     return { profiles: [], lastId: null, muted: false };
   }
   var store = loadStore();
-  // 영어 설정 끄기가 어른 몫이 되기 전에 꺼 둔 것은 한 번 다시 켜요(놀이 기록은 그대로)
+  // 영어 설정 끄기가 부모님 몫이 되기 전에 꺼 둔 것은 한 번 다시 켜요(놀이 기록은 그대로)
   if (!store.enLock) { delete store.voice; delete store.cards; delete store.english; store.enLock = 1; }
   U.setMuted(!!store.muted);
   function writeStore() { U.storeSet(SAVE_KEY, JSON.stringify(store)); }
@@ -11469,7 +11582,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   var modalOpen = false;
   var canvas = $('#world');
   var ctx = D.createContext ? D.createContext(canvas) : canvas.getContext('2d');
-  var view = { w: 0, h: 0, T: 40, camX: 12, camY: 9, time: 0, fx: [], puffs: [], shake: 0, dpr: 1, name: '', mode: 3, yaw: 0, autoYaw: null, friends: [], myId: 'h', trail: [], boost: 0, en: true, sparks: [], pops: {} };
+  var view = { w: 0, h: 0, T: 40, camX: 12, camY: 9, time: 0, fx: [], puffs: [], shake: 0, dpr: 1, name: '', mode: 3, yaw: 0, pitch: 0, face: null, autoYaw: null, friends: [], myId: 'h', trail: [], boost: 0, en: true, sparks: [], pops: {} };
   var demo = E.newState({ seed: 20261125 });
 
   // ---------- 화면 크기 ----------
@@ -11553,17 +11666,20 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   });
   window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = false; });
 
-  // ---------- 조작: 배그 모바일처럼(2026-12-18) ----------
-  // 기본: 왼손 = 걷기 조이스틱(왼쪽 아무 데나 누르면 거기 생기고, 멀리 밀면 따라와요),
-  //       오른손 = 오른쪽 화면을 손가락으로 밀어 둘러보기(민 만큼 돌아요). ⏸에서 걷는 손을 바꿀 수 있어요
+  // ---------- 조작: 조이스틱 두 개(2026-12-18 부모님 요청으로 바꿈) ----------
+  // 기본: 오른손 = 걷기 — 화면 기준 ⬆⬇⬅➡ 그대로 가고, 너구리는 늘 화면 앞(위)을 본 채 옆걸음 · 뒷걸음(돌지 않아요).
+  //       왼손 = 둘러보기 — 너구리는 제자리, ⬅➡로 화면이 돌고(손을 떼도 그대로), ⬆ 하늘 · ⬇ 땅을 봐요(손을 떼면 천천히 제자리).
+  //       두 조이스틱 모두 그쪽 아무 데나 누르면 거기 생기고, 멀리 밀면 따라와요. 1인칭 · 3인칭 같아요. ⏸에서 걷는 손을 바꿀 수 있어요(profile.walk)
   var stickEl = $('#stick'), lookEl = $('#lookStick');
   var joy = { el: stickEl, knob: stickEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, two: false };
-  var look = { el: lookEl, knob: lookEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, lx: 0, held: 0, turn: 0 };
+  var look = { el: lookEl, knob: lookEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false };
   var JOY_R = 56, JOY_FOLLOW = 1.35, PAD_GRAB = 104;
-  var LOOK_HALF = Math.PI, LOOK_EASE = 26, MOVE_EASE = 16;   // 오른쪽 절반을 끝까지 밀면 반 바퀴 · 돌기와 걷기를 살짝 부드럽게
+  var MOVE_EASE = 16;                                  // 걷기를 살짝 부드럽게
+  var LOOK_YAW = 2.3, LOOK_DEAD = 0.14;                // 둘러보기: 끝까지 밀면 1초에 약 130° 돌아요
+  var PITCH_UP = 0.85, PITCH_DOWN = 0.8, PITCH_IN = 9, PITCH_BACK = 2.2;   // 하늘 · 땅 보기(라디안) · 따라가기 · 손 떼면 돌아오는 빠르기
   var moveIn = { mx: 0, my: 0 };
-  function lookRate() { return LOOK_HALF / Math.max(300, window.innerWidth / 2); }   // 화면 1칸(px)에 도는 각도
-  function leftWalk() { return !(profile && profile.hand === 'R'); }
+  function lookAxis(v) { var a = Math.min(1, Math.abs(v)); return a <= LOOK_DEAD ? 0 : (v < 0 ? -1 : 1) * Math.pow((a - LOOK_DEAD) / (1 - LOOK_DEAD), 1.5); }
+  function leftWalk() { return !!(profile && profile.walk === 'L'); }   // 기본은 오른손 걷기(2026-12-18) — 앞 판의 hand는 쓰지 않아요
   function moveSide(x) { return leftWalk() ? x <= window.innerWidth / 2 : x > window.innerWidth / 2; }
   function applyHands() { document.body.classList.toggle('lefty', leftWalk()); sticksReset(); }
   function grab(s, e) {
@@ -11574,8 +11690,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     s.sx = s.pad ? hx : e.clientX; s.sy = s.pad ? hy : e.clientY;
     s.mx = s.my = 0; s.t0 = performance.now(); s.moved = false;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    if (s === look) { s.pad = false; s.lx = e.clientX; s.held = 0; }   // 둘러보기는 동그라미 없이 민 만큼
-    else if (!s.pad) stickAt(s);                       // 다른 곳을 누르면 거기가 가운데가 돼요
+    if (!s.pad) stickAt(s);                            // 다른 곳을 누르면 거기가 가운데가 돼요
     s.el.classList.add('on');
     tilt(s, e.clientX, e.clientY);
     e.preventDefault();
@@ -11588,11 +11703,6 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   }
   function tilt(s, x, y) {
     if (Math.hypot(x - s.tx, y - s.ty) > 12) s.moved = true;
-    if (s === look) {                                  // 민 거리만큼 돌아요(톡 누르기는 안 돌아요)
-      s.held += (x - s.lx) * lookRate(); s.lx = x;
-      if (s.moved) { s.turn += s.held; s.held = 0; }
-      return;
-    }
     var dx = x - s.sx, dy = y - s.sy, d = Math.hypot(dx, dy), far = JOY_R * JOY_FOLLOW;
     if (d > far) {                                     // 멀리 밀면 동그라미가 손가락을 따라와요(반대로 바로 돌 수 있게)
       var f = (d - far) / d;
@@ -11601,6 +11711,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     }
     var k = d > JOY_R ? JOY_R / d : 1;
     s.knob.style.transform = 'translate(calc(-50% + ' + (dx * k) + 'px), calc(-50% + ' + (dy * k) + 'px))';
+    if (s === look) { s.mx = lookAxis(dx / JOY_R); s.my = lookAxis(-dy / JOY_R); return; }   // 둘러보기는 민 만큼 고르게
     var v = E.stickInput(dx, dy, JOY_R); s.mx = v.mx; s.my = v.my;
   }
   canvas.addEventListener('pointerdown', function (e) {
@@ -11623,13 +11734,13 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     s.knob.style.transform = 'translate(-50%,-50%)';
   }
   function joyReset() { stickReset(joy); joy.two = false; }
-  function lookReset(keepTurn) { stickReset(look); if (!keepTurn) look.turn = look.held = 0; }
+  function lookReset() { stickReset(look); }
   function sticksReset() { joyReset(); lookReset(); moveIn.mx = moveIn.my = 0; }
   function pointerEnd(e) {
     var s = e.pointerId === look.id ? look : e.pointerId === joy.id ? joy : null;
     if (!s) return;
     var quick = !s.pad && !s.moved && performance.now() - s.t0 < 400;   // 톡 누르면 펫 · 가게 살펴보기
-    if (s === joy) joyReset(); else lookReset(true);
+    if (s === joy) joyReset(); else lookReset();
     if (quick) onTap(e.clientX, e.clientY);
   }
   canvas.addEventListener('pointerup', pointerEnd);
@@ -11830,7 +11941,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
         case 'land':
           U.sfx.land();
           view.shake = 0.3;
-          view.yaw = 0; view.autoYaw = null;
+          view.yaw = 0; view.pitch = 0; view.autoYaw = null;
           fx(p.x, p.y + 1.4, '어질어질~ 💫', '#fff3a8', { life: 1.4, size: 0.5 });
           for (k = 0; k < 8; k++) view.puffs.push({ x: p.x + Math.cos(k) * 0.9, y: p.y + Math.sin(k) * 0.5, t: 0, life: 0.6 });
           break;
@@ -11917,7 +12028,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   var modal = $('#modal'), panel = $('#modal .panel');
   var onModalClose = null;
   function openModal(html, opts) {
-    if (lockUi === 'lock') return;   // 잠금 화면 위에는 다른 창을 열지 않아요(어른 메뉴는 lockUi를 먼저 바꿔요)
+    if (lockUi === 'lock') return;   // 잠금 화면 위에는 다른 창을 열지 않아요(부모님 메뉴는 lockUi를 먼저 바꿔요)
     opts = opts || {};
     padKey = null;
     panel.innerHTML = html;
@@ -11930,7 +12041,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     panel.scrollTop = 0;
   }
   function closeModal() {
-    if (!modalOpen || lockUi === 'lock') return;   // 잠금 화면은 어른 메뉴로만 닫혀요
+    if (!modalOpen || lockUi === 'lock') return;   // 잠금 화면은 부모님 메뉴로만 닫혀요
     padKey = null;
     modal.hidden = true;
     modalOpen = false;
@@ -12060,7 +12171,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // ---------- 놀이 방법 ----------
   var HELP_HTML =
     '<h2>🥚 이렇게 놀아요</h2><ol class="help">' +
-    '<li><span>🕹️</span><div><b>배그처럼 두 손으로 움직여요</b><br><b>왼손</b>은 <b>걷기</b> — 왼쪽 아무 데나 누르면 거기에 동그라미가 생겨요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>오른손</b>은 <b>둘러보기</b> — 오른쪽 화면을 손가락으로 좌우로 밀면 민 만큼 돌아요. ⚡대시 · 🦘점프는 오른쪽에 있어요. ⏸에서 <b>걷는 손</b>을 바꿀 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
+    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>오른손</b>은 <b>걷기</b> — 오른쪽 아무 데나 누르면 동그라미가 생겨요. ⬆⬇⬅➡ 민 쪽으로 그대로 가고, 너구리는 늘 앞을 보며 옆걸음 · 뒷걸음해요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>왼손</b>은 <b>둘러보기</b> — ⬅➡로 화면이 돌고, ⬆ 하늘 · ⬇ 땅을 봐요(손을 떼면 천천히 제자리). ⚡대시 · 🦘점프는 왼쪽에 있어요. ⏸에서 <b>걷는 손</b>을 바꿀 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
     '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 잠깐 빨라져요(다시 차면 또 써요). 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
     '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 <b>🥚 알 줍기</b> 단추(스페이스)를 눌러요.</div></li>' +
     '<li><span>🚧</span><div><b>울타리는 문으로 드나들어요</b><br>구역 앞 · 뒤에 울타리가 있어요. <b>가운데 문</b>으로 다니거나 <b>🦘 점프</b>해서 넘어요. 엄마 동물은 점프를 못 해서 문으로 돌아와요.</div></li>' +
@@ -12071,12 +12182,12 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     '<li><span>🏪</span><div><b>가게에서 더 좋게 만들어요</b><br>달리기 기계 · 펫 자리 · 행운 · 빨리 부화. 🎁 선물 상자도 4분마다 열어요.</div></li>' +
     '<li><span>🌙</span><div><b>낮 5분이 지나면 밤이 돼요</b><br>밤 5분이 지나 <b>☀️ 아침</b>이 되면 둥지의 알이 모두 새 알로 바뀌어요. 밤이 시작되면 12초 동안 집 문이 잠겨요.</div></li>' +
     '<li><span>🌪️</span><div><b>엄마 동물에게 맞으면</b><br>빙글빙글 돌며 아주 멀리 날아가요. 알은 둥지로 돌아가요.</div></li>' +
-    '<li><span>👁️</span><div><b>1인칭 · 3인칭으로 바꿔 봐요</b><br>오른쪽 위 단추(V)를 눌러요. 둘 다 <b>오른쪽 화면을 좌우로 밀면 둘러봐요</b>(3인칭은 <b>🧭 정면</b>으로 되돌려요). 1인칭에서 걷기 동그라미만 쓰면 ⬆ 걷기 · ⬅➡ 돌기 · ⬇ 뒤로예요. 알을 주우면 저절로 집 쪽을 보고, 쫓길 때는 <b>뒤 거울</b>이 나와요.</div></li>' +
+    '<li><span>👁️</span><div><b>1인칭 · 3인칭으로 바꿔 봐요</b><br>오른쪽 위 단추(V)를 눌러요. 둘 다 <b>둘러보기 조이스틱</b>으로 돌고 하늘 · 땅을 봐요(3인칭은 <b>🧭 정면</b>으로 되돌려요). 걷기는 둘 다 화면 기준 ⬆⬇⬅➡ 그대로예요. 알을 주우면 저절로 집 쪽을 보고, 쫓길 때는 <b>뒤 거울</b>이 나와요.</div></li>' +
     '<li><span>👫</span><div><b>2~4명이 같이 해요</b><br>한 기기에서 <b>👫 같이 → 방 만들기</b>(방 이름 · 비밀번호 4자리), 다른 기기에서 <b>🔍 방 찾기</b> → 방 이름을 누르고 비밀번호를 넣어요(안 보이면 <b>🔑 방 이름 넣기</b>). <b>🏡 우리 집 번호</b>는 처음 한 번만 똑같이 정해요. 와이파이가 서로 달라도 돼요. 알 · 동전 · 펫은 각자 것이에요.</div></li>' +
     '<li><span>🥚</span><div><b>같이 알은 함께 들어요</b><br>연결하면 <b>👫 같이 알</b>이 나타나요. 둘 이상 가까이 가면 「영차!」 — 떨어지지 말고 집까지 가면 <b>든 친구 모두</b> 짝꿍 알과 동전을 받아요. 🐗 멧돼지 아저씨가 덮칠 때 점프!</div></li>' +
     '<li><span>🎁</span><div><b>친구에게 선물해요</b><br>연결한 뒤 <b>👫 → 🎁 선물하기</b>에서 알 · 펫 · 동전을 보내요. 알을 들고 친구 옆에 가면 <b>🎁 알 주기</b> 단추도 나와요. 달리기 기계에 같이 서면 속도가 2배!</div></li>' +
-    '<li><span>🔤</span><div><b>놀면서 영어 단어를 만나요</b><br>알 · 펫 · 장소 이름이 영어로 함께 나와요. 왼쪽에 뜨는 <b>단어 카드</b>를 누르면 읽어 줘요. <b>📖</b> 안에 <b>단어장 · 맞히기 · 미션</b>이 있어요. <b>맞히면 💰 상금과 ⭐ 별</b>, 별 10개면 🎁 선물 상자(알 · 속도 · 큰 상금)! 음악은 ⏸에서 끄고 켜요. 영어 설정 끄기는 어른만 돼요.</div></li>' +
-    '<li><span>⏰</span><div><b>하루 놀이 시간이 있어요</b><br>📒 일기와 ✏️ 숙제를 다 하고 <b>어른에게 허락</b>을 받으면 <b>하루 30분</b> 놀 수 있어요. 남은 시간은 ⏰에 보여요. 다 쓰면 내일 다시 허락을 받아요.</div></li>' +
+    '<li><span>🔤</span><div><b>놀면서 영어 단어를 만나요</b><br>알 · 펫 · 장소 이름이 영어로 함께 나와요. 왼쪽에 뜨는 <b>단어 카드</b>를 누르면 읽어 줘요. <b>📖</b> 안에 <b>단어장 · 맞히기 · 미션</b>이 있어요. <b>맞히면 💰 상금과 ⭐ 별</b>, 별 10개면 🎁 선물 상자(알 · 속도 · 큰 상금)! 음악은 ⏸에서 끄고 켜요. 영어 설정 끄기는 부모님만 돼요.</div></li>' +
+    '<li><span>⏰</span><div><b>하루 놀이 시간이 있어요</b><br>부모님이 고른 규칙대로 놀아요. <b>📚 공부하고 놀기</b>면 살금살금 영어 · 수학에서 확인 문제를 통과하고 <b>🎟 표 번호</b>를 넣어요. <b>📒 부모님 허락</b>이면 일기 · 숙제를 보여 드리고 허락을 받아요. 남은 시간은 ⏰에 보여요.</div></li>' +
     '</ol><p class="muted">⏸ 멈춤(P) · 🔊 소리(M) · 🏠 집으로(H) · 📖 도감(B) · 👁️ 시점(V)</p>';
   function openHelp(first) {
     U.sfx.click();
@@ -12087,13 +12198,14 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   function handsHtml() {
     var l = leftWalk();
     return '<p class="hands-title">🕹️ 걷는 손</p><div class="hands">' +
-      '<button type="button" data-hands="L" class="' + (l ? 'on' : '') + '">👈 왼손<small>배그처럼 · 둘러보기는 오른손(기본)</small></button>' +
-      '<button type="button" data-hands="R" class="' + (l ? '' : 'on') + '">오른손 👉<small>둘러보기는 왼손</small></button></div>';
+      '<button type="button" data-hands="L" class="' + (l ? 'on' : '') + '">👈 왼손<small>둘러보기는 오른손</small></button>' +
+      '<button type="button" data-hands="R" class="' + (l ? '' : 'on') + '">오른손 👉<small>둘러보기는 왼손(기본)</small></button></div>';
   }
   panel.addEventListener('click', function (e) {
     var b = e.target.closest('[data-hands]');
     if (!b || !profile) return;
-    profile.hand = b.getAttribute('data-hands');
+    profile.walk = b.getAttribute('data-hands') === 'L' ? 'L' : 'R';
+    delete profile.hand;
     writeStore(); applyHands(); U.sfx.click();
     var all = panel.querySelectorAll('[data-hands]');
     for (var i = 0; i < all.length; i++) all[i].className = all[i] === b ? 'on' : '';
@@ -12106,7 +12218,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       '<div class="col"><button data-close>▶ 계속하기</button>' +
       '<button class="secondary" id="helpBtn2">📖 놀이 방법</button>' +
       '<button class="secondary" id="exportBtn">📤 기록 옮기기</button>' +
-      '<button class="secondary" id="adultBtn">🔒 어른 메뉴 (놀이 시간)</button>' +
+      '<button class="secondary" id="adultBtn">🔒 부모님 메뉴 (놀이 시간)</button>' +
       '<button class="secondary" id="toTitleBtn">👤 다른 사람으로 하기</button></div>', { cls: 'pause' });
     $('#helpBtn2').addEventListener('click', function () { closeModal(); openHelp(false); });
     $('#exportBtn').addEventListener('click', function () { closeModal(); openExport(); });
@@ -12148,7 +12260,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       '<p class="muted">아래 글자를 <b>모두</b> 복사해서, 다른 기기 처음 화면의 <b>📥 기록 받기</b>에 붙여 넣으면 거기서 이어서 해요.</p>' +
       saveSummary(profile.save, profile.name) +
       '<textarea id="codeOut" class="code" readonly rows="4" spellcheck="false" aria-label="기록 코드"></textarea>' +
-      '<p class="muted small">어른에게 보내 주면 어디까지 했는지 볼 수 있어요. 이 기기의 기록은 그대로 남아요.</p>' +
+      '<p class="muted small">부모님께 보내 주면 어디까지 했는지 볼 수 있어요. 이 기기의 기록은 그대로 남아요.</p>' +
       '<div class="row"><button id="copyBtn" type="button">📋 복사하기</button><button class="secondary" data-close>닫기</button></div>',
       { cls: 'xfer', onClose: function () { if (mode === 'play') openPause(); } });
     var ta = $('#codeOut'), btn = $('#copyBtn');
@@ -12194,13 +12306,13 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       go.addEventListener('click', function () {
         U.unlock();
         if (same && !armed) {   // 있던 기록이 없어지니까 한 번 더 확인
-          armed = true; go.classList.add('armed'); go.textContent = '한 번 더 누르면 바꿔요 (지금 기록은 어른 메뉴에 남겨 둬요)';
+          armed = true; go.classList.add('armed'); go.textContent = '한 번 더 누르면 바꿔요 (지금 기록은 부모님 메뉴에 남겨 둬요)';
           U.sfx.click();
           tm = setTimeout(function () { armed = false; go.classList.remove('armed'); go.textContent = '🔁 받은 기록으로 바꾸기'; }, 3500);
           return;
         }
         clearTimeout(tm);
-        if (same) backupKeep('import');         // 바뀌기 전 기록은 어른 메뉴 「💾 기록 되돌리기」에 남아요
+        if (same) backupKeep('import');         // 바뀌기 전 기록은 부모님 메뉴 「💾 기록 되돌리기」에 남아요
         var pr = same || { id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), name: r.name, created: Date.now(), save: null };
         pr.save = r.data;
         pr.updated = Date.now();
@@ -12237,7 +12349,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (st.player.y < E.BASE_TOP) { toast('🏠 이미 집 마당이에요!'); return; }
     E.goHome(st);
     U.sfx.deliver();
-    view.yaw = 0; view.autoYaw = null;
+    view.yaw = 0; view.pitch = 0; view.autoYaw = null;
     snapCamera(st);
     fx(st.player.x, st.player.y + 1.3, '🏠 집이에요!', '#fff');
   }
@@ -12270,7 +12382,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
           return;
         }
         clearTimeout(tm);
-        backupKeep('delete');                   // 잘못 지워도 어른 메뉴 「💾 기록 되돌리기」로 살려요
+        backupKeep('delete');                   // 잘못 지워도 부모님 메뉴 「💾 기록 되돌리기」로 살려요
         store.profiles = store.profiles.filter(function (x) { return x !== pr; });
         if (store.lastId === pr.id) store.lastId = null;
         writeStore();
@@ -12311,7 +12423,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       profile = null; store.lastId = pr.id;
       U.sfx.nope();
       openModal('<h2>😥 ' + U.esc(pr.name) + '의 기록을 열지 못했어요</h2><p>기록은 지우지 않고 그대로 두었어요.</p>' +
-        '<p class="muted">어른에게 <b>🔒 어른 메뉴 → 💾 기록 되돌리기</b>로 전에 저장해 둔 기록을 골라 달라고 해요.</p>' +
+        '<p class="muted">부모님께 <b>🔒 부모님 메뉴 → 💾 기록 되돌리기</b>로 전에 저장해 둔 기록을 골라 달라고 해요.</p>' +
         '<div class="row"><button data-close type="button">알겠어요</button></div>');
       return;
     }
@@ -12340,7 +12452,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     save();
     stopNet();
     learn.hideCard();
-    view.yaw = 0; view.autoYaw = null; document.body.classList.remove('lefty');
+    view.yaw = 0; view.pitch = 0; view.autoYaw = null; document.body.classList.remove('lefty');
     mode = 'title';
     st = null; profile = null;
     hudEl.hidden = true;
@@ -12355,10 +12467,10 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     renderTitle();
   }
 
-  // ---------- 놀이 시간 잠금 · 어른 메뉴 ----------
+  // ---------- 놀이 시간 잠금 · 부모님 메뉴 ----------
   // 규칙은 js/engine/time-lock.js. 기기(주소) 하나에 잠금 하나 — 사람을 바꿔도 같은 시간이에요.
   var lock = L.parse(U.storeGet(L.KEY));
-  var lockUi = null;          // 'lock' = 잠금 화면 · 'adult' = 어른 메뉴가 떠 있어요
+  var lockUi = null;          // 'lock' = 잠금 화면 · 'adult' = 부모님 메뉴가 떠 있어요
   var lastLeft = null;        // 10 · 5 · 1분 알림을 한 번씩만 하려고
   var lastTick = null;        // 게임 안에서 마지막으로 시간을 센 때
   var padKey = null;          // 숫자판이 떠 있으면 키보드 숫자도 받아요
@@ -12374,7 +12486,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (!L.limited(readLock())) return '';
     return '<p class="time-note">⏰ 오늘 남은 놀이 시간 <b>' + L.fmtLeft(L.left(lock, Date.now())) + '</b></p>';
   }
-  // 게임 안에 들어가 있는 동안만 오늘 논 시간을 더해요(처음 화면 · 다른 앱 · 어른 메뉴는 빼요)
+  // 게임 안에 들어가 있는 동안만 오늘 논 시간을 더해요(처음 화면 · 다른 앱 · 부모님 메뉴는 빼요)
   function countPlay(now) {
     var playing = mode === 'play' && !document.hidden && !lockUi;
     if (playing && lastTick != null && L.limited(lock)) {
@@ -12387,6 +12499,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     var now = Date.now();
     readLock();
     countPlay(now);
+    var tb = $('#titleTicket');
+    if (tb) tb.hidden = !(lock.study && L.limited(lock));
     var left = L.left(lock, now);
     if (!L.limited(lock)) {
       if (!timerEl.hidden) timerEl.hidden = true;
@@ -12397,7 +12511,10 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       timerEl.className = 'pill time' + (left <= 5 * 60000 ? ' low' : '');
       timerEl.innerHTML = '<span class="i">⏰</span><b>' + txt + '</b>';
       titleTimeEl.hidden = false;
-      titleTimeEl.innerHTML = left <= 0 && L.why(lock, now) === 'ask' ? '📒 일기 · ✏️ 숙제를 하고 <b>어른 허락</b>을 받아요'
+      var whyT = left <= 0 ? L.why(lock, now) : 'ok';
+      titleTimeEl.innerHTML = whyT === 'ask' ? '📒 일기 · ✏️ 숙제를 하고 <b>부모님 허락</b>을 받아요'
+        : whyT === 'study' ? '📚 영어 · 수학 공부를 하고 <b>🎟 표 번호</b>를 넣어요'
+        : whyT === 'both' ? '📚 공부 표를 넣거나 📒 <b>부모님 허락</b>을 받아요'
         : '⏰ 오늘 남은 놀이 시간 <b>' + txt + '</b>';
     }
     var w = L.warnAt(lastLeft, left);
@@ -12415,22 +12532,96 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (mode === 'play') toTitle();          // 저장하고 처음 화면으로
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     lockUi = null;
-    var askFirst = L.why(readLock(), Date.now()) === 'ask';
+    var whyNow = L.why(readLock(), Date.now()), askFirst = whyNow === 'ask';
+    if (whyNow === 'both') {             // 둘 중 하나: 아이가 공부 표를 넣거나 부모님 허락을 받아요
+      openModal('<div class="lock-ic">🦝</div><h2>오늘은 어떻게 놀까요?</h2>' +
+        '<div class="lock-choice">' +
+        '<button id="lockTicket" type="button"><b>📚 공부하고 놀기</b><small>살금살금 영어 · 수학에서 확인 문제를 통과하고 표 번호를 넣어요 · 과목마다 ' + L.studyMin(lock) + '분<br>' + studyLine(Date.now()) + '</small></button>' +
+        '<button id="lockAdult" type="button" class="secondary"><b>📒 부모님 허락</b><small>일기 · 숙제를 부모님께 보여 드리고 허락을 받아요 · ' + L.label(lock.daily > 0 ? lock.daily : L.DAILY) + '</small></button>' +
+        '</div>' +
+        (who ? '<p class="muted">' + U.esc(who) + '의 놀이는 저장했어요.</p>' : ''),
+        { cls: 'lockscreen sticky' });
+      lockUi = 'lock';
+      $('#lockAdult').addEventListener('click', function () { U.unlock(); openAdult(); });
+      $('#lockTicket').addEventListener('click', function () { U.unlock(); U.sfx.click(); openTicket(); });
+      return;
+    }
+    if (whyNow === 'study') {
+      openModal('<div class="lock-ic">📚</div><h2>공부하고 놀아요</h2>' +
+        '<p class="big-line">살금살금 영어 · 수학에서<br>오늘 공부를 마치면 <b>표 번호</b>가 나와요.<br>과목마다 <b>' + L.studyMin(lock) + '분</b>! 🦝</p>' +
+        '<p class="lock-study">' + studyLine(Date.now()) + '</p>' +
+        (who ? '<p class="muted">' + U.esc(who) + '의 놀이는 저장했어요.</p>' : '') +
+        '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 부모님</button><button id="lockTicket" type="button">🎟 표 번호 넣기</button></div>',
+        { cls: 'lockscreen sticky' });
+      lockUi = 'lock';
+      $('#lockAdult').addEventListener('click', function () { U.unlock(); openAdult(); });
+      $('#lockTicket').addEventListener('click', function () { U.unlock(); U.sfx.click(); openTicket(); });
+      return;
+    }
     openModal(askFirst
       ? '<div class="lock-ic">📒</div><h2>일기와 숙제를 먼저 해요</h2>' +
-        '<p class="big-line">📒 일기 · ✏️ 숙제를 다 했나요?<br>다 하면 어른에게 보여 주고<br><b>허락</b>을 받아요 🦝</p>' +
+        '<p class="big-line">📒 일기 · ✏️ 숙제를 다 했나요?<br>다 하면 부모님께 보여 주고<br><b>허락</b>을 받아요 🦝</p>' +
         (who ? '<p class="muted">' + U.esc(who) + '의 놀이는 저장했어요.</p>' : '') +
-        '<p class="muted">어른이 허락하면 오늘 ' + L.label(lock.daily > 0 ? lock.daily : L.DAILY) + ' 놀 수 있어요.</p>' +
-        '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 어른 허락</button></div>'
+        '<p class="muted">부모님이 허락하면 오늘 ' + L.label(lock.daily > 0 ? lock.daily : L.DAILY) + ' 놀 수 있어요.</p>' +
+        '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 부모님 허락</button></div>'
       : '<div class="lock-ic">⏰</div><h2>오늘 놀이 시간이 끝났어요</h2>' +
       '<p class="big-line">잘 놀았어요!<br>내일 또 만나요 🦝</p>' +
       (who ? '<p class="muted">' + U.esc(who) + '의 놀이는 저장했어요.</p>' : '') +
-      '<p class="muted">더 놀고 싶으면 어른에게 물어봐요.</p>' +
-      '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 어른 메뉴</button></div>',
+      '<p class="muted">더 놀고 싶으면 부모님께 물어봐요.</p>' +
+      '<div class="row"><button class="secondary" id="lockAdult" type="button">🔒 부모님 메뉴</button></div>',
       { cls: 'lockscreen sticky' });
     lockUi = 'lock';
     $('#lockAdult').addEventListener('click', function () { U.unlock(); openAdult(); });
   }
+
+  // ---------- 🎟 공부 표(공부하고 놀기) ----------
+  // 공부 앱(살금살금 영어 · 수학)에서 오늘 확인 문제를 통과하면 나오는 6자리를 넣으면 과목마다 15분(js/engine/time-lock.js)
+  var TICKET_WAIT_KEY = 'egg-heist.ticketwait.v1';   // 아무 번호나 계속 눌러 보지 못하게: 다섯 번 틀릴 때마다 1 · 2 · 4 … 30분 쉬어요
+  var ticketFails = 0, ticketWaitUntil = 0, ticketRound = 0;
+  (function () { try { var w = JSON.parse(U.storeGet(TICKET_WAIT_KEY)); if (w) { ticketFails = Math.min(4, Math.max(0, w.f | 0)); ticketRound = Math.min(6, Math.max(0, w.r | 0)); ticketWaitUntil = Math.min(+w.until || 0, Date.now() + 30 * 60000); } } catch (e) {} })();
+  function ticketWaitSave() { U.storeSet(TICKET_WAIT_KEY, JSON.stringify({ f: ticketFails, r: ticketRound, until: ticketWaitUntil })); }
+  function studyLine(now) {
+    var got = L.studyGot(readLock(), now);
+    return L.SUBJECTS.map(function (k) { return (got.indexOf(k) >= 0 ? '✅ ' : '⬜ ') + L.SUBJECT_NAME[k]; }).join(' · ');
+  }
+  function waitText(ms) { var sec = Math.ceil(ms / 1000); return sec >= 60 ? Math.ceil(sec / 60) + '분' : sec + '초'; }
+  function ticketDone() { lockUi = null; lastLeft = null; if (lockedNow()) showLockScreen(); else lockTick(); }
+  function openTicket(msg) {
+    lockUi = 'ticket';
+    openNumber('🎟 공부 표 번호 넣기',
+      (msg ? '<span class="xfer-msg">' + msg + '</span><br>' : '') +
+      '살금살금 영어 · 수학에서 오늘 <b>확인 문제</b>를 통과하면 나오는 <b>번호 6자리</b>를 눌러요.<br>과목마다 <b>' + L.studyMin(readLock()) + '분</b> · 오늘 ' + studyLine(Date.now()),
+      L.TICKET_LEN, function (v) {
+        var now = Date.now();
+        if (now < ticketWaitUntil) { U.sfx.nope(); openTicket(waitText(ticketWaitUntil - now) + ' 뒤에 다시 해 주세요.'); return; }
+        var subtle = window.crypto && window.crypto.subtle;
+        if (!subtle) { openTicket('이 기기에서는 표를 확인할 수 없어요. 부모님께 물어봐요.'); return; }
+        L.checkTicket(subtle, readLock(), v, now).then(function (r) {
+          if (lockUi !== 'ticket') return;
+          if (r.ok) {
+            ticketFails = 0; ticketRound = 0; ticketWaitUntil = 0; ticketWaitSave();
+            L.redeem(readLock(), r.subject, Date.now());
+            writeLock();
+            U.sfx.buy();
+            closeModal();
+            toast('🎉 ' + L.SUBJECT_NAME[r.subject] + ' 공부 표! 게임 <b>' + L.studyMin(lock) + '분</b>을 받았어요', 'new');
+            return;
+          }
+          U.sfx.nope();
+          if (r.why === 'used') { openTicket('오늘 ' + L.SUBJECT_NAME[r.subject] + ' 표는 벌써 넣었어요.'); return; }
+          if (r.why === 'nokey') { openTicket('아직 공부 앱과 이어지지 않았어요. 부모님께 물어봐요.'); return; }
+          if (++ticketFails >= 5) {
+            ticketFails = 0; ticketWaitUntil = Date.now() + Math.min(30, Math.pow(2, ticketRound)) * 60000; ticketRound = Math.min(6, ticketRound + 1);
+            ticketWaitSave();
+            openTicket('다섯 번 틀렸어요. ' + waitText(ticketWaitUntil - Date.now()) + ' 뒤에 다시 해 주세요.');
+            return;
+          }
+          ticketWaitSave();
+          openTicket('번호가 달라요. 공부 앱에 나온 번호를 다시 봐요.');
+        });
+      }, { onClose: ticketDone });
+  }
+  $('#titleTicket').addEventListener('click', function () { U.unlock(); U.sfx.click(); openTicket(); });
 
   // 숫자판(비밀번호 · 답 번호)
   function padHtml(len) {
@@ -12481,7 +12672,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     return null;
   }
 
-  // 어른 메뉴 창들 — 닫으면: 시간이 끝났으면 잠금 화면, 멈춤에서 왔으면 멈춤으로
+  // 부모님 메뉴 창들 — 닫으면: 시간이 끝났으면 잠금 화면, 멈춤에서 왔으면 멈춤으로
   function adultDone(back) {
     return function () {
       lockUi = null;
@@ -12501,7 +12692,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (!L.hasPin(readLock())) adultGate(back);
     else adultAsk(back);
   }
-  // 아이가 혼자 못 바꾸는 것: 어른 비밀번호를 맞히면 then
+  // 아이가 혼자 못 바꾸는 것: 부모님 비밀번호를 맞히면 then
   var pinThen = null, pinWhat = '';
   function parentOnly(what, then) {
     pinThen = then; pinWhat = what;
@@ -12511,9 +12702,9 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // 비밀번호를 아직 안 정한 기기: 아이가 먼저 만들지 못하게 곱셈부터 풀어요
   function adultGate(back, msg) {
     var q = L.newSum();
-    adultOpen('🧑 어른인지 확인해요',
-      '<p class="muted">' + (pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 어른만 끌 수 있어요.<br>' : '') +
-      '어른 비밀번호를 만들기 전에 곱셈을 풀어 주세요.</p>' +
+    adultOpen('🧑 부모님인지 확인해요',
+      '<p class="muted">' + (pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 부모님만 끌 수 있어요.<br>' : '') +
+      '부모님 비밀번호를 만들기 전에 곱셈을 풀어 주세요.</p>' +
       '<p class="lock-ask"><b>' + q.a + ' × ' + q.b + ' = ?</b></p>' + padHtml(q.answer.length) + msgHtml(msg) +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
     pinPad(q.answer.length, function (v) {
@@ -12532,8 +12723,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     toast('🔒 ' + U.josa(pinWhat, '을', '를') + ' 껐어요.');
   }
   function adultAsk(back, msg) {
-    adultOpen(pinThen ? '🔒 어른만 끌 수 있어요' : '🔒 어른 메뉴',
-      '<p class="muted">' + (pinThen ? '<b>' + U.josa(pinWhat, '을', '를') + '</b> 끄려면 ' : '') + '어른 비밀번호 4자리를 눌러 주세요.</p>' + padHtml(L.PIN_LEN) + msgHtml(msg) +
+    adultOpen(pinThen ? '🔒 부모님만 끌 수 있어요' : '🔒 부모님 메뉴',
+      '<p class="muted">' + (pinThen ? '<b>' + U.josa(pinWhat, '을', '를') + '</b> 끄려면 ' : '') + '부모님 비밀번호 4자리를 눌러 주세요.</p>' + padHtml(L.PIN_LEN) + msgHtml(msg) +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>' +
       '<button class="link" id="forgotBtn" type="button">비밀번호를 잊었어요</button>', back);
     $('#forgotBtn').addEventListener('click', function () { U.sfx.click(); adultForgot(back, L.newAsk()); });
@@ -12546,10 +12737,10 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   }
   function adultSetPin(back, changing, first, msg) {
     var again = first != null;
-    adultOpen(changing ? '🔑 비밀번호 바꾸기' : '🔑 어른 비밀번호 정하기',
+    adultOpen(changing ? '🔑 비밀번호 바꾸기' : '🔑 부모님 비밀번호 정하기',
       '<p class="muted">' + (again ? '확인하게 <b>한 번 더</b> 눌러 주세요.'
         : changing ? '새 비밀번호 4자리를 눌러 주세요.'
-        : pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 어른만 끌 수 있어요.<br>어른이 비밀번호 4자리를 정해 주세요. 아이에게는 알려 주지 마세요.'
+        : pinThen ? '<b>' + U.josa(pinWhat, '은', '는') + '</b> 부모님만 끌 수 있어요.<br>부모님이 비밀번호 4자리를 정해 주세요. 아이에게는 알려 주지 마세요.'
         : '놀이를 허락하거나 시간을 더 줄 때 쓸 숫자 4자리를 정해 주세요.<br>아이에게는 알려 주지 마세요.') + '</p>' +
       padHtml(L.PIN_LEN) + msgHtml(msg) +
       '<div class="row"><button class="secondary" data-close type="button">닫기</button></div>', back);
@@ -12587,28 +12778,32 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     var status = !on ? '♾️ 지금은 <b>시간 제한 없이</b> 놀아요'
       : left > 0 ? '⏰ 오늘 남은 놀이 시간 <b>' + L.fmtLeft(left) + '</b>'
       : L.why(lock, now) === 'ask' ? '📒 오늘은 아직 <b>허락 전</b>이에요'
+      : L.why(lock, now) === 'study' ? '📚 오늘은 아직 <b>공부 표</b>를 기다려요'
+      : L.why(lock, now) === 'both' ? '🦝 오늘은 아직 <b>공부 표 · 허락 전</b>이에요'
       : '⏰ 오늘 놀이 시간을 <b>다 썼어요</b>';
-    adultOpen('🔒 어른 메뉴',
+    var study = on && lock.study, rule = L.ruleOf(lock), whyM = L.why(lock, now);
+    adultOpen('🔒 부모님 메뉴',
       (note ? '<p class="xfer-ok">' + note + '</p>' : '') +
       '<p class="lock-status">' + status + '</p>' +
-      (on && L.why(lock, now) === 'ask' ? '<div class="col"><button id="allowBtn" type="button">✅ 일기 · 숙제를 확인했어요 — 오늘 ' + L.label(lock.daily) + ' 놀아도 돼요</button></div>' : '') +
+      (study ? '<p class="lock-study">📚 공부하고 놀기 · 오늘 ' + studyLine(now) + '</p>' : '') +
+      (on && (whyM === 'ask' || whyM === 'both') ? '<div class="col"><button id="allowBtn" type="button">✅ 일기 · 숙제를 확인했어요 — 오늘 ' + L.label(lock.daily) + ' 놀아도 돼요</button></div>' : '') +
+      '<h3 class="lock-h">🎮 놀이 규칙</h3>' + rulesHtml(rule) +
+      (study ? '<div class="col"><button class="secondary" id="studyBtn" type="button">📚 공부 설정 — 잇는 번호 · 표 하나 ' + L.studyMin(lock) + '분</button></div>' : '') +
       (on ? '<h3 class="lock-h">오늘 시간 더 주기</h3>' +
         '<div class="lock-grid three">' + L.CHOICES.map(function (m) {
           return '<button type="button" data-add="' + m + '">+' + L.label(m) + '</button>';
         }).join('') + '</div>' : '') +
-      '<h3 class="lock-h">하루 놀이 시간</h3>' +
+      (!on || rule === 'study' ? '' : '<h3 class="lock-h">' + (rule === 'auto' ? '하루 놀이 시간' : '허락하면 놀 시간') + '</h3>' +
       '<div class="lock-grid">' + L.DAILY_CHOICES.map(function (m) {
         var cur = lock.daily === m;
         return '<button type="button" data-daily="' + m + '"' + (cur ? '' : ' class="secondary"') + '>' + (cur ? '✔ ' : '') + L.label(m) + '</button>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>') +
       '<div class="col">' +
-      (on ? '<button class="secondary" id="askBtn" type="button">' + (lock.ask ? '📒 매일 허락받기 끄기(날마다 저절로 ' + L.label(lock.daily) + ')' : '📒 매일 허락받고 놀기 켜기') + '</button>' : '') +
       (on && left > 0 ? '<button class="secondary" id="stopNowBtn" type="button">⏹ 오늘은 그만하기</button>' : '') +
-      (on ? '<button class="secondary" id="unlimitBtn" type="button">♾️ 시간 제한 끄기</button>' : '') +
       (backupList().length ? '<button class="secondary" id="backupBtn" type="button">💾 기록 되돌리기</button>' : '') +
       '<button class="secondary" id="changePinBtn" type="button">🔑 비밀번호 바꾸기</button>' +
       '<button data-close type="button">닫기</button></div>' +
-      '<p class="muted small">게임 안에 들어가 있는 시간만 세요. ' + (lock.ask ? '날마다 잠긴 채로 시작하고, 어른이 허락하면 그날 하루 시간만큼 놀아요. ' : '밤 12시가 지나면 다시 채워져요. ') + '이 기기에만 걸리고, 사람을 바꿔도 같은 시간이에요.</p>', back);
+      '<p class="muted small">게임 안에 들어가 있는 시간만 세요. ' + (RULE_NOTE[rule] || '').replace('{s}', L.studyMin(lock)).replace('{d}', L.label(lock.daily > 0 ? lock.daily : L.DAILY)) + ' 이 기기에만 걸리고, 사람을 바꿔도 같은 시간이에요.</p>', back);
     Array.prototype.forEach.call(panel.querySelectorAll('[data-add]'), function (b) {
       b.addEventListener('click', function () {
         L.addTime(readLock(), +b.getAttribute('data-add'), Date.now());
@@ -12628,21 +12823,96 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
         adultMenu(back, '⏰ 하루 놀이 시간을 ' + L.label(m) + '으로 정했어요.');
       });
     });
-    var sb = $('#stopNowBtn'), ub = $('#unlimitBtn'), ab = $('#allowBtn'), kb = $('#askBtn');
-    if (ab) ab.addEventListener('click', function () { L.allowToday(readLock(), Date.now()); writeLock(); lastLeft = null; U.sfx.buy(); closeModal(); toast('✅ 허락했어요! 오늘 ' + L.label(lock.daily) + ' 놀 수 있어요.', 'new'); });
-    if (kb) kb.addEventListener('click', function () {
-      var askOn = !readLock().ask;
-      L.setAsk(lock, askOn, Date.now()); writeLock(); lastLeft = null; U.sfx.click();
-      adultMenu(back, askOn ? '📒 날마다 어른 허락을 받아야 놀아요.' : '📒 허락 없이 날마다 ' + L.label(lock.daily) + ' 놀아요.');
+    var sb = $('#stopNowBtn'), ab = $('#allowBtn');
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-rule]'), function (b) {
+      b.addEventListener('click', function () {
+        var r = b.getAttribute('data-rule');
+        if (r === L.ruleOf(readLock())) return;
+        L.setRule(lock, r, Date.now()); writeLock(); lastLeft = null; U.sfx.buy();
+        if ((r === 'study' || r === 'both') && !lock.skey) { adultStudy(back, RULE_DONE[r]); return; }   // 처음 고르면 잇는 번호부터 보여 줘요
+        adultMenu(back, RULE_DONE[r].replace('{d}', L.label(lock.daily)));
+      });
     });
+    if (ab) ab.addEventListener('click', function () { L.allowToday(readLock(), Date.now()); writeLock(); lastLeft = null; U.sfx.buy(); closeModal(); toast('✅ 허락했어요! 오늘 ' + L.label(lock.daily) + ' 놀 수 있어요.', 'new'); });
     if (sb) sb.addEventListener('click', function () { L.stopToday(readLock(), Date.now()); writeLock(); U.sfx.click(); closeModal(); });
-    if (ub) ub.addEventListener('click', function () { L.unlimit(readLock()); writeLock(); lastLeft = null; U.sfx.click(); closeModal(); });
+    var stb = $('#studyBtn');
+    if (stb) stb.addEventListener('click', function () { U.sfx.click(); adultStudy(back); });
     $('#changePinBtn').addEventListener('click', function () { U.sfx.click(); adultSetPin(back, true); });
     var bb = $('#backupBtn');
     if (bb) bb.addEventListener('click', function () { U.sfx.click(); adultBackups(back); });
   }
 
-  // 💾 기록 지킴이(js/save-backup.js)가 이 기기에 찍어 둔 기록으로 되돌려요 — 어른 메뉴에서만
+  // 🎮 놀이 규칙(2026-12-18 부모님): 공부하고 놀기 · 부모님 허락 · 둘 중 하나(아이가 골라요) · 날마다 저절로 · 제한 없이
+  var RULE_LIST = [
+    ['study', '📚 공부하고 놀기', '영어 · 수학 확인 문제를 통과하면'],
+    ['ask', '📒 부모님 허락', '일기 · 숙제를 보여 주면'],
+    ['both', '📚 + 📒 둘 중 하나', '아이가 공부나 허락을 골라요'],
+    ['auto', '⏰ 날마다 저절로', '허락 없이 하루 시간만큼'],
+    ['free', '♾️ 제한 없이', '시간을 세지 않아요']
+  ];
+  var RULE_DONE = {
+    study: '📚 이제 공부 표로 놀아요. 영어 · 수학 앱에 잇는 번호를 적어 주세요.',
+    ask: '📒 날마다 부모님 허락을 받아야 놀아요.',
+    both: '📚 + 📒 아이가 공부 표를 넣거나 부모님 허락을 받아서 놀아요.',
+    auto: '⏰ 허락 없이 날마다 {d} 놀아요.',
+    free: '♾️ 시간 제한 없이 놀아요.'
+  };
+  var RULE_NOTE = {
+    study: '날마다 잠긴 채로 시작하고, 영어 · 수학 공부 표마다 {s}분씩 놀아요.',
+    ask: '날마다 잠긴 채로 시작하고, 부모님이 허락하면 그날 {d} 놀아요.',
+    both: '날마다 잠긴 채로 시작하고, 공부 표마다 {s}분 · 부모님 허락은 {d}이에요(둘 다 하면 더해져요).',
+    auto: '밤 12시가 지나면 다시 {d}이 채워져요.',
+    free: ''
+  };
+  function rulesHtml(cur) {
+    return '<div class="rule-grid">' + RULE_LIST.map(function (r) {
+      return '<button type="button" data-rule="' + r[0] + '" class="' + (cur === r[0] ? 'on' : 'secondary') + '">' + (cur === r[0] ? '✔ ' : '') + r[1] + '<small>' + r[2] + '</small></button>';
+    }).join('') + '</div>';
+  }
+
+  // 📚 공부 설정: 잇는 번호를 보여 주고, 표 하나에 줄 시간을 골라요(번호는 공부 앱 부모님 화면에 한 번 넣어요)
+  function makeStudyKey() {
+    var b = new Uint8Array(12);
+    window.crypto.getRandomValues(b);
+    return L.newKey(b);
+  }
+  function adultStudy(back, note) {
+    readLock();
+    if (!lock.skey) { lock.skey = makeStudyKey(); writeLock(); }
+    adultOpen('📚 공부 설정',
+      (note ? '<p class="xfer-ok">' + note + '</p>' : '') +
+      '<p>날마다 잠긴 채로 시작해요. 살금살금 영어 · 수학에서 오늘 공부를 하고 <b>확인 문제</b>를 통과하면 <b>표 번호 6자리</b>가 나와요. ' +
+      '아이가 그 번호를 게임의 <b>🎟 표 번호 넣기</b>에 누르면 과목마다 <b>' + L.studyMin(lock) + '분</b> 놀아요(하루 과목마다 한 번).</p>' +
+      '<h3 class="lock-h">표 하나에 줄 시간</h3>' +
+      '<div class="lock-grid three">' + L.STUDY_CHOICES.map(function (m) {
+        var cur = L.studyMin(lock) === m;
+        return '<button type="button" data-smin="' + m + '"' + (cur ? '' : ' class="secondary"') + '>' + (cur ? '✔ ' : '') + m + '분</button>';
+      }).join('') + '</div>' +
+      '<p class="muted small">15분이면 영어 · 수학 둘 다 해야 30분, 30분이면 한 과목만 해도 30분(둘 다 하면 1시간)이에요.</p>' +
+      '<h3 class="lock-h">잇는 번호</h3>' +
+      '<div class="study-key" id="studyKey">' + L.fmtKey(lock.skey) + '</div>' +
+      '<p class="muted small">살금살금 영어 → 톱니바퀴를 2초 꾹 → <b>게임과 잇기</b>에 이 번호를 한 번 적어요. 수학 앱도 같아요. 이 기기 게임에만 맞는 번호예요.</p>' +
+      '<div class="col">' +
+      '<button class="secondary" id="studyNewKey" type="button">🔄 새 잇는 번호 만들기</button>' +
+      '<button class="secondary" id="studyBack" type="button">← 부모님 메뉴</button></div>' +
+      '<p class="muted small">새 번호를 만들면 공부 앱에도 새 번호를 다시 적어야 해요. 부모님 메뉴의 「시간 더 주기」는 그대로 쓸 수 있어요.</p>', back);
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-smin]'), function (b) {
+      b.addEventListener('click', function () {
+        var m = +b.getAttribute('data-smin');
+        L.setStudyMin(readLock(), m); writeLock(); U.sfx.buy();
+        adultStudy(back, '🎟 이제 표 하나에 ' + m + '분이에요.');
+      });
+    });
+    var again = false;
+    $('#studyNewKey').addEventListener('click', function (e) {
+      if (!again) { again = true; e.currentTarget.textContent = '한 번 더 누르면 바꿔요 (공부 앱에도 다시 적어요)'; U.sfx.click(); return; }
+      readLock(); lock.skey = makeStudyKey(); writeLock(); U.sfx.buy();
+      adultStudy(back, '🔄 새 잇는 번호를 만들었어요.');
+    });
+    $('#studyBack').addEventListener('click', function () { U.sfx.click(); adultMenu(back); });
+  }
+
+  // 💾 기록 지킴이(js/save-backup.js)가 이 기기에 찍어 둔 기록으로 되돌려요 — 부모님 메뉴에서만
   var BACKUP_NAME = { before: '🐾 펫 놀이터 판이 오기 전 기록', day: '📅 오늘 처음 열었을 때 기록', undo: '↩️ 되돌리기 바로 전 기록' };
   var LAST_NAME = { 'delete': '🗑 사람을 지우기 바로 전 기록', 'import': '📥 기록 코드로 바꾸기 바로 전 기록', moved: '🚚 옛 주소 기록을 받기 바로 전 기록' };
   function backupName(b) { return b.which === 'last' ? (LAST_NAME[b.why] || '바로 전 기록') : BACKUP_NAME[b.which]; }
@@ -12684,7 +12954,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
         return '<div class="backup-box"><b>' + backupName(b) + '</b><small>' + whenText(b.at) + '</small>' + backupKids(b) +
           '<button class="secondary" type="button" data-backup="' + b.which + '">이 기록으로 되돌리기</button></div>';
       }).join('') +
-      '<div class="row"><button class="secondary" id="backupBack" type="button">← 어른 메뉴</button><button data-close type="button">닫기</button></div>', back);
+      '<div class="row"><button class="secondary" id="backupBack" type="button">← 부모님 메뉴</button><button data-close type="button">닫기</button></div>', back);
     Array.prototype.forEach.call(panel.querySelectorAll('[data-backup]'), function (b) {
       b.addEventListener('click', function () { U.sfx.click(); adultBackups(back, b.getAttribute('data-backup')); });
     });
@@ -12861,6 +13131,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   function setViewMode(m, remember) {
     view.mode = m === 1 ? 1 : 3;
     view.yaw = view.mode === 1 && st && st.player.carry ? Math.PI : 0;
+    view.pitch = 0;
     view.autoYaw = null;
     if (st) snapCamera(st);
     var bs = switchEl.querySelectorAll('button');
@@ -12895,7 +13166,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       mirrorView.w = mw; mirrorView.h = mh;
       D.layout(mirrorView);
     }
-    mirrorView.yaw = view.yaw + Math.PI;
+    mirrorView.yaw = view.yaw + Math.PI; mirrorView.face = view.face;
     mirrorView.time = view.time; mirrorView.camX = view.camX; mirrorView.camY = view.camY; mirrorView.friends = view.friends; mirrorView.myId = view.myId; mirrorView.coop = view.coop;
     try { D.render(mirrorCtx, st, mirrorView); } catch (err) { if (!drawMirror.warned) { drawMirror.warned = true; console.error(err); } }
   }
@@ -13332,10 +13603,10 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   var pendRoom = null;         // 들어가려는 방 { code, name }
   function needFamily(after) { if (store.family) return false; openFamily(after); return true; }
   // 숫자판 창: len자리를 다 누르면 done(값)
-  function openNumber(title, text, len, done) {
+  function openNumber(title, text, len, done, opts) {
     var val = '';
     openModal('<h2>' + title + '</h2><p>' + text + '</p><div class="room-code" id="numShow"></div>' +
-      padHtml(len) + '<div class="row"><button class="secondary" data-close>닫기</button></div>', { cls: 'friend-pad' });
+      padHtml(len) + '<div class="row"><button class="secondary" data-close>닫기</button></div>', { cls: 'friend-pad', onClose: opts && opts.onClose });
     var shown = $('#numShow');
     function paint() {
       var s = (val + '······').slice(0, len);
@@ -13541,26 +13812,22 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
           input = { mx: moveIn.mx, my: moveIn.my };
         }
         if (view.mode === 1 && !forced && Math.abs(input.mx) > 0.2) view.autoYaw = null;
-        if (look.turn) {                               // 오른손으로 민 만큼 돌아요(아주 짧게 부드럽게)
-          var part = Math.abs(look.turn) < 0.002 ? look.turn : look.turn * (1 - Math.exp(-LOOK_EASE * dt));
-          view.yaw = E.angleDiff(0, view.yaw + part); look.turn -= part; view.autoYaw = null;
+        if (look.mx) {                                 // 둘러보기 ⬅➡: 민 만큼 계속 돌아요(손을 떼면 그 방향 그대로)
+          view.yaw = E.angleDiff(0, view.yaw + look.mx * LOOK_YAW * dt); view.autoYaw = null;
         }
+        // 둘러보기 ⬆⬇: 하늘 · 땅 쪽으로 고개를 들고 숙여요. 손을 떼면 천천히 제 높이로
+        var pitchTo = look.id !== null ? (look.my > 0 ? look.my * PITCH_UP : look.my * PITCH_DOWN) : 0;
+        view.pitch += (pitchTo - view.pitch) * (1 - Math.exp(-(look.id !== null ? PITCH_IN : PITCH_BACK) * dt));
+        if (look.id === null && Math.abs(view.pitch) < 0.002) view.pitch = 0;
         if (view.autoYaw != null) {
           view.yaw = E.turnToward(view.yaw, view.autoYaw, 6 * dt);
           if (view.yaw === view.autoYaw) view.autoYaw = null;
         }
-        if (view.mode === 1 && !forced) {
-          if (joy.two || look.id !== null) {           // 두 손: 한 손은 걷기(옆걸음까지), 다른 손은 둘러보기
-            var sn = Math.sin(view.yaw), cs = Math.cos(view.yaw);
-            input = { mx: sn * input.my + cs * input.mx, my: cs * input.my - sn * input.mx };
-          } else {
-            input = E.firstPersonInput(view.yaw, input.mx, input.my, dt);
-            view.yaw = input.heading;
-          }
-        } else if (view.mode === 3 && view.yaw && !forced) {     // 3인칭: 화면에서 보이는 앞쪽이 「위」
-          var sn3 = Math.sin(view.yaw), cs3 = Math.cos(view.yaw);
-          input = { mx: sn3 * input.my + cs3 * input.mx, my: cs3 * input.my - sn3 * input.mx };
+        if (view.yaw && !forced) {                     // 1인칭 · 3인칭 모두 화면에서 보이는 앞쪽이 「위」: ⬅➡는 옆걸음, ⬇는 뒷걸음
+          var sn = Math.sin(view.yaw), cs = Math.cos(view.yaw);
+          input = { mx: sn * input.my + cs * input.mx, my: cs * input.my - sn * input.mx };
         }
+        view.face = view.yaw;                          // 너구리는 늘 화면 앞쪽을 봐요(js/draw-3d.js)
         var ev = E.update(st, dt, input);
         if (ev.length) handleEvents(ev);
         var p = st.player;
@@ -13597,12 +13864,14 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
         saveTimer += dt;
         if (saveTimer > 5) { saveTimer = 0; save(); }
       }
-      updateCamera(st, dt);
+      // 놀 때는 카메라가 너구리에 딱 붙어요 — 화면에서 너구리는 늘 가운데 아래쯤 같은 자리(2026-12-18 부모님). 처음 화면 구경만 천천히 따라가요
+      if (view.face != null) snapCamera(st); else updateCamera(st, dt);
       stepFriend(dt);
       stepTeam(dt);
       updateHud();
     } else {
       // 처음 화면 뒤: 천천히 둘러보기
+      view.face = null; view.pitch = 0;
       var t = view.time * 0.12;
       view.mode = 3;
       view.camX = E.W / 2;
@@ -13774,7 +14043,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     var got = root.EggMovedIn;
     if (got && got.profiles) {
       var bar = banner('got', '✅ 옛 주소의 기록을 가져왔어요! <b>' + got.names.map(function (n) { return String(n).replace(/[&<>"]/g, ''); }).join(' · ') + '</b>', null, null,
-        got.lock ? '어른 허락과 오늘 남은 놀이 시간도 그대로 왔어요.' : null, '#e3f4de');
+        got.lock ? '부모님 허락과 오늘 남은 놀이 시간도 그대로 왔어요.' : null, '#e3f4de');
       if (bar) setTimeout(function () { bar.remove(); }, 8000);
     }
   }
