@@ -156,10 +156,12 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 #stick[hidden], #lookStick[hidden] { display: none; }
 #stick.on, #lookStick.on { opacity: 1; background: rgba(40,28,12,0.3); }
 #lookStick.on { background: rgba(31,111,168,0.45); }
-#stick::before, #lookStick::before { content: '▲\A◀      ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,0.85); font-size: 17px; line-height: 2.2; }
+#stick::before, #lookStick::before { content: '▲⚡\A◀      ▶\A▼'; white-space: pre; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: rgba(255,255,255,0.85); font-size: 17px; line-height: 2.2; }
 #lookStick::before { content: '점프\A◀  👀  ▶\A기어가기'; font-size: 14px; font-weight: 900; text-shadow: 0 1px 2px rgba(0,0,0,0.6); }   /* 둘러보기 조이스틱: ⬅➡ 돌기 · ⬆⬇ 살짝 하늘 · 땅, 끝까지 ⬆ 점프 · ⬇ 엎드려 기어가기 */
 #lookStick.edge-up .knob { background: #ffe066; box-shadow: 0 0 0 4px rgba(255,224,102,0.55); }   /* 끝까지 밀면 손잡이 색이 바뀌어요 */
 #lookStick.edge-down .knob { background: #9be08f; box-shadow: 0 0 0 4px rgba(155,224,143,0.55); }
+#stick.edge-up .knob { background: #ffb347; box-shadow: 0 0 0 4px rgba(255,179,71,0.6); }   /* 걷기를 앞으로 세게 밀면 ⚡ 대시: 주황 손잡이 */
+#lookStick.now { animation: nowPulse 0.35s infinite alternate; }   /* 엄마 동물이 덮치려 할 때: 위로 밀어 점프! (점프 단추가 하던 반짝임) */
 #stick .knob, #lookStick .knob {
   position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%;
   background: rgba(255,255,255,0.75); border: 3px solid rgba(90,52,24,0.6);
@@ -177,7 +179,6 @@ b.r1 { color: #7cc7ff; } b.r2 { color: #cfa6ff; } b.r3 { color: #ffd45e; } b.r4 
 .skill::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(30,20,10,0.55) calc(var(--cd) * 360deg), transparent 0); }
 .skill:active { transform: translateY(3px); box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
 .skill.dash { background: #8ee8ff; width: 90px; height: 90px; }
-.skill.jump { background: #b9f27c; width: 102px; height: 102px; }
 .skill.cool .ic, .skill.cool .lb { opacity: 0.75; }
 .skill.off { filter: grayscale(1); opacity: 0.6; }
 .skill.now { animation: nowPulse 0.35s infinite alternate; }
@@ -402,7 +403,6 @@ ol.help b { font-size: 17px; }
   .act { width: 96px; height: 96px; }
   .act .ic { font-size: 38px; }
   .skill.dash { width: 72px; height: 72px; }
-  .skill.jump { width: 84px; height: 84px; }
   .skill .ic { font-size: 28px; }
   #giveBtn { font-size: 14px; min-height: 48px; max-width: 178px; }
   body:has(#giveBtn:not([hidden])) #toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 326px); }
@@ -424,7 +424,6 @@ ol.help b { font-size: 17px; }
   .act { width: 86px; height: 86px; }
   .act .ic { font-size: 34px; }
   .skill.dash { width: 70px; height: 70px; }
-  .skill.jump { width: 80px; height: 80px; }
   .skill .ic { font-size: 26px; }
   .skill .lb { font-size: 12px; }
   #giveBtn { font-size: 13px; min-height: 44px; max-width: 176px; }
@@ -559,18 +558,18 @@ small.ko { font-size: 0.78em; font-weight: 800; opacity: 0.85; }
 .panel .hands button.on { background: #ffe066; }
 
 /* ===== 조이스틱 두 개 =====
-   기본(2026-12-18 부모님 요청): 오른쪽 = 걷기(#stick), 왼쪽 = 둘러보기(#lookStick) · 단추는 둘러보기 쪽.
-   「걷는 손 = 왼손」을 고르면 body.lefty가 붙고 좌우가 통째로 바뀌어요.
+   아래 바탕 자리: 오른쪽 = 걷기(#stick), 왼쪽 = 둘러보기(#lookStick) · 단추는 둘러보기 쪽.
+   body.lefty(걷는 손 = 왼손)가 붙으면 좌우가 통째로 바뀌어요. 2026-12-18 오후부터는 이쪽(왼손 걷기 · 오른손 둘러보기 · 단추 오른쪽)이 기본이라
+   놀 때는 거의 늘 lefty예요 — ⏸에서 「오른손」을 고른 사람만 lefty가 빠져요(js/app.js leftWalk).
    --x: 단추 쪽 끝에서 띄운 거리, --y: 아래에서 띄운 거리 */
 body { --stick: 128px; --stick-in: 30px; --stick-up: 40px; }
 .act { --x: 20px; --y: 184px; }
 .skill.dash { --x: 160px; --y: 166px; }
-.skill.jump { --x: 180px; --y: 30px; }
 #giveBtn { --x: 18px; --y: 318px; }
-.act, .skill.dash, .skill.jump, #giveBtn { left: calc(env(safe-area-inset-left, 0px) + var(--x)); right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--y)); }
+.act, .skill.dash, #giveBtn { left: calc(env(safe-area-inset-left, 0px) + var(--x)); right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--y)); }
 #stick { right: calc(env(safe-area-inset-right, 0px) + var(--stick-in)); }
 #lookStick { left: calc(env(safe-area-inset-left, 0px) + var(--stick-in)); }
-body.lefty .act, body.lefty .skill.dash, body.lefty .skill.jump, body.lefty #giveBtn { left: auto; right: calc(env(safe-area-inset-right, 0px) + var(--x)); }
+body.lefty .act, body.lefty .skill.dash, body.lefty #giveBtn { left: auto; right: calc(env(safe-area-inset-right, 0px) + var(--x)); }
 body.lefty #stick { right: auto; left: calc(env(safe-area-inset-left, 0px) + var(--stick-in)); }
 body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) + var(--stick-in)); }
 
@@ -584,7 +583,6 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   body { --stick: 112px; --stick-in: 14px; --stick-up: 28px; }
   .act { --x: 12px; --y: 152px; }
   .skill.dash { --x: calc(50vw - 36px); --y: 30px; }
-  .skill.jump { --x: calc(50vw - 42px); --y: 124px; }
   #giveBtn { --x: 12px; --y: 266px; }
 }
 @media (max-height: 480px) {
@@ -592,7 +590,6 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   body { --stick: 108px; --stick-in: 22px; --stick-up: 16px; }
   .act { --x: 168px; --y: 94px; }
   .skill.dash { --x: 228px; --y: 10px; }
-  .skill.jump { --x: 140px; --y: 10px; }
   #hint { left: 308px; transform: none; max-width: calc(100vw - 442px); }
   body.lefty #hint { left: auto; right: 308px; }
   #giveBtn { left: auto; right: calc(env(safe-area-inset-right, 0px) + 22px); bottom: calc(env(safe-area-inset-bottom, 0px) + 132px); }   /* 걷기 동그라미 위 */
@@ -705,9 +702,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
   <button id="giveBtn" type="button" hidden></button>
   <div id="stick" hidden><div class="knob"></div></div>
   <div id="lookStick" hidden><div class="knob"></div></div>
-  <!-- 단추: 대시 · 점프 (화면 동그라미 옆) -->
+  <!-- 단추: 대시 (화면 동그라미 옆) · 점프는 둘러보기 조이스틱을 위로 끝까지(2026-12-18 단추 없앰) -->
   <button id="dashBtn" class="skill dash" type="button" hidden><span class="ic">⚡</span><span class="lb">대시</span><span class="en">Dash</span></button>
-  <button id="jumpBtn" class="skill jump" type="button" hidden><span class="ic">🦘</span><span class="lb">점프</span><span class="en">Jump</span></button>
 
   <!-- 처음 화면 -->
   <div id="title" hidden>
@@ -819,7 +815,8 @@ body.lefty #lookStick { left: auto; right: calc(env(safe-area-inset-right, 0px) 
 
   // ---------- 대시 · 점프 ----------
   var DASH_TIME = 1.2, DASH_MULT = 1.5, DASH_CD = 9;      // ⚡ 잠깐 빨라졌다가 다시 차요
-  var JUMP_TIME = 0.65, JUMP_HEIGHT = 1.7, JUMP_CD = 2.5; // 🦘 폴짝
+  var JUMP_TIME = 0.65, JUMP_HEIGHT = 1.7, JUMP_CD = 0;   // 🦘 폴짝 — 내려오면 바로 또 뛰어요(2026-12-18 부모님: 「에너지 상관없이 계속」, 전에는 2.5초 쉼)
+                                                        //    엄마 동물 헛손질은 그대로 한 번 쫓을 때 한 번만(아래 chase)
   var CRAWL_MULT = 0.5;                                  // 🐾 엎드려 기어가기: 절반 빠르기(2026-12-18 부모님)
   var MISS_TIME = 0.6;                                    // 점프로 피하면 엄마 동물이 이만큼 비틀거려요(한 번 쫓을 때 한 번만)
 
@@ -11492,6 +11489,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (p.view === 1 || p.view === 3) out.view = p.view;
     if (p.hand === 'L' || p.hand === 'R') out.hand = p.hand;
     if (p.walk === 'L' || p.walk === 'R') out.walk = p.walk;
+    if (p.walkHand === 'L' || p.walkHand === 'R') out.walkHand = p.walkHand;   // 걷는 손(2026-12-18 오후부터, 기본 왼손)
     return out;
   }
   function keepBefore(ls) { try { if (root.EggBackup) root.EggBackup.keep(ls, 'moved', Date.now()); } catch (e) {} }
@@ -11681,9 +11679,9 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   window.addEventListener('blur', function () { keys.left = keys.right = keys.up = keys.down = keys.crawl = false; });
 
   // ---------- 조작: 조이스틱 두 개(2026-12-18 부모님 요청으로 바꿈) ----------
-  // 기본: 오른손 = 걷기 — 화면 기준 ⬆⬇⬅➡ 그대로 가고, 너구리는 늘 화면 앞(위)을 본 채 옆걸음 · 뒷걸음(돌지 않아요).
-  //       왼손 = 둘러보기 — 너구리는 제자리, ⬅➡로 화면이 돌고(손을 떼도 그대로), ⬆⬇는 살짝 하늘 · 땅을 보고 끝까지 밀면 ⬆ 점프 · ⬇ 엎드려 기어가기(절반 빠르기).
-  //       두 조이스틱 모두 그쪽 아무 데나 누르면 거기 생기고, 멀리 밀면 따라와요. 1인칭 · 3인칭 같아요. ⏸에서 걷는 손을 바꿀 수 있어요(profile.walk)
+  // 기본(2026-12-18 오후 부모님 「바꿔주세요」): 왼손 = 걷기 — 화면 기준 ⬆⬇⬅➡ 그대로 가고, 너구리는 늘 화면 앞(위)을 본 채 옆걸음 · 뒷걸음(돌지 않아요).
+  //       오른손 = 둘러보기 — 너구리는 제자리, ⬅➡로 화면이 돌고(손을 떼도 그대로), ⬆⬇는 살짝 하늘 · 땅을 보고 끝까지 밀면 ⬆ 점프 · ⬇ 엎드려 기어가기(절반 빠르기).
+  //       두 조이스틱 모두 그쪽 아무 데나 누르면 거기 생기고, 멀리 밀면 따라와요. 1인칭 · 3인칭 같아요. ⏸에서 걷는 손을 바꿀 수 있어요(profile.walkHand)
   var stickEl = $('#stick'), lookEl = $('#lookStick');
   var joy = { el: stickEl, knob: stickEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, two: false };
   var look = { el: lookEl, knob: lookEl.querySelector('.knob'), id: null, sx: 0, sy: 0, tx: 0, ty: 0, mx: 0, my: 0, t0: 0, moved: false, pad: false, crawl: false, jumped: false };
@@ -11694,9 +11692,13 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   var PITCH_UP = 0.3, PITCH_DOWN = 0.26, PITCH_IN = 3.2, PITCH_BACK = 2.2;
   // 둘러보기를 위 · 아래 끝(반지름의 80%)까지 밀면: ⬆ 점프(한 번) · ⬇ 엎드려 기어가기(절반 빠르기, 밀고 있는 동안). 위아래로 더 많이 밀었을 때만
   var LOOK_EDGE = 0.8, LOOK_EDGE_OFF = 0.6;
+  // 걷기 조이스틱을 앞으로(위 ±50°) 테두리 밖까지 — 반지름의 1.25배 — 세게 밀면 ⚡ 대시 한 번. 테두리 안으로 돌아오면 다시 쓸 수 있어요(대시 쉬는 시간은 그대로)
+  var DASH_PUSH = 1.25;
   var moveIn = { mx: 0, my: 0 };
   function lookAxis(v) { var a = Math.min(1, Math.abs(v)); return a <= LOOK_DEAD ? 0 : (v < 0 ? -1 : 1) * Math.pow((a - LOOK_DEAD) / (1 - LOOK_DEAD), 1.5); }
-  function leftWalk() { return !!(profile && profile.walk === 'L'); }   // 기본은 오른손 걷기(2026-12-18) — 앞 판의 hand는 쓰지 않아요
+  // 기본은 왼손 걷기 · 오른손 둘러보기(많은 아이패드 게임과 같아요). 오른손으로 걷겠다고 ⏸에서 고른 사람만 반대로.
+  // 앞 판의 walk · hand는 쓰지 않아요 — 오른손 걷기가 기본이던 몇 시간 동안 고른 것도 모두 새 기본에서 다시 시작해요.
+  function leftWalk() { return !(profile && profile.walkHand === 'R'); }
   function moveSide(x) { return leftWalk() ? x <= window.innerWidth / 2 : x > window.innerWidth / 2; }
   function applyHands() { document.body.classList.toggle('lefty', leftWalk()); sticksReset(); }
   function grab(s, e) {
@@ -11738,6 +11740,9 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
       s.el.classList.toggle('edge-down', s.crawl);
       return;
     }
+    var push = -dy > 0 && Math.abs(dx) <= -dy * 1.19 && d >= JOY_R * DASH_PUSH;   // 앞으로 세게
+    if (push) { if (!s.dashed) { s.dashed = true; doDash(true); } } else if (d < JOY_R) s.dashed = false;
+    s.el.classList.toggle('edge-up', push);
     var v = E.stickInput(dx, dy, JOY_R); s.mx = v.mx; s.my = v.my;
   }
   canvas.addEventListener('pointerdown', function (e) {
@@ -11753,7 +11758,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     else if (e.pointerId === joy.id) tilt(joy, e.clientX, e.clientY);
   });
   function stickReset(s) {
-    s.id = null; s.mx = s.my = 0; s.crawl = s.jumped = false;
+    s.id = null; s.mx = s.my = 0; s.crawl = s.jumped = s.dashed = false;
     s.el.classList.remove('on', 'edge-up', 'edge-down');
     var css = s.el.style;
     css.left = css.top = css.right = css.bottom = css.margin = '';
@@ -11794,21 +11799,21 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault();
   });
 
-  // ---------- 조작: 오른손 단추 ----------
-  var dashBtn = $('#dashBtn'), jumpBtn = $('#jumpBtn');
-  function doDash() {
+  // ---------- 조작: 단추(둘러보기 쪽) ----------
+  // 🦘 점프 단추는 없앴어요(2026-12-18 부모님) — 둘러보기를 위로 끝까지 밀거나 키보드 J · X
+  var dashBtn = $('#dashBtn');
+  function doDash(fromStick) {
     if (!st || mode !== 'play' || modalOpen) return;
     if (E.dash(st)) { U.sfx.dash(); fx(st.player.x, st.player.y + 1.4, '⚡ 슝!', '#fff3a8'); learn.event('dash'); }
-    else if (st.team) { U.sfx.nope(); toast('👫 같이 알을 들 때는 대시할 수 없어요. 발맞춰 걸어요!', 'warn'); }
+    // 걷기를 세게 밀다 그런 건 조용히(같이 들 때마다 글이 뜨지 않게)
+    else if (st.team && !fromStick) { U.sfx.nope(); toast('👫 같이 알을 들 때는 대시할 수 없어요. 발맞춰 걸어요!', 'warn'); }
   }
   function doJump() {
     if (!st || mode !== 'play' || modalOpen) return;
     if (E.jump(st)) { U.sfx.jump(); learn.event('jump'); }
   }
-  [[dashBtn, doDash], [jumpBtn, doJump]].forEach(function (b) {
-    b[0].addEventListener('pointerdown', function (e) { e.preventDefault(); U.unlock(); b[1](); });
-    b[0].addEventListener('click', function (e) { e.preventDefault(); });
-  });
+  dashBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); U.unlock(); doDash(); });
+  dashBtn.addEventListener('click', function (e) { e.preventDefault(); });
 
   function inputVec() {
     var mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -12197,8 +12202,8 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   // ---------- 놀이 방법 ----------
   var HELP_HTML =
     '<h2>🥚 이렇게 놀아요</h2><ol class="help">' +
-    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>오른손</b>은 <b>걷기</b> — 오른쪽 아무 데나 누르면 동그라미가 생겨요. ⬆⬇⬅➡ 민 쪽으로 그대로 가고, 너구리는 늘 앞을 보며 옆걸음 · 뒷걸음해요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>왼손</b>은 <b>둘러보기</b> — ⬅➡로 화면이 돌고, ⬆⬇로 살짝 하늘 · 땅을 봐요. <b>끝까지 밀면</b> ⬆ 🦘 점프, ⬇ 🐾 엎드려 기어가요(절반 빠르기 · 키보드는 C). ⚡대시 · 🦘점프는 왼쪽에 있어요. ⏸에서 <b>걷는 손</b>을 바꿀 수 있어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
-    '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 잠깐 빨라져요(다시 차면 또 써요). 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
+    '<li><span>🕹️</span><div><b>두 손으로 움직여요</b><br><b>왼손</b>은 <b>걷기</b> — 왼쪽 아무 데나 누르면 동그라미가 생겨요. ⬆⬇⬅➡ 민 쪽으로 그대로 가고, 너구리는 늘 앞을 보며 옆걸음 · 뒷걸음해요. 조금 밀면 살금살금, 끝까지 밀면 빨리 가요. <b>앞으로 테두리 밖까지 세게</b> 밀면 ⚡ 대시! <b>오른손</b>은 <b>둘러보기</b> — ⬅➡로 화면이 돌고, ⬆⬇로 살짝 하늘 · 땅을 봐요. <b>끝까지 밀면</b> ⬆ 🦘 점프, ⬇ 🐾 엎드려 기어가요(절반 빠르기 · 키보드는 C). ⚡ 대시 단추는 오른쪽에도 있어요. ⏸에서 <b>걷는 손</b>을 바꾸면 좌우가 통째로 바뀌어요. 키보드는 W A S D · Shift(대시) · J(점프)예요.</div></li>' +
+    '<li><span>⚡</span><div><b>대시와 점프</b><br>대시는 걷기를 앞으로 세게 밀거나 ⚡ 단추 — 잠깐 빨라져요(다시 차면 또 써요). 점프는 둘러보기를 위로 끝까지 — 쉬지 않고 몇 번이든 뛰어요. 엄마 동물이 덮칠 때 <b>점프</b>하면 헛손질해요 — 한 번 쫓아올 때 한 번만!</div></li>' +
     '<li><span>⬆</span><div><b>위쪽 구역의 둥지에서 알을 주워요</b><br>둥지 가까이 가서 <b>🥚 알 줍기</b> 단추(스페이스)를 눌러요.</div></li>' +
     '<li><span>🚧</span><div><b>울타리는 문으로 드나들어요</b><br>구역 앞 · 뒤에 울타리가 있어요. <b>가운데 문</b>으로 다니거나 <b>🦘 점프</b>해서 넘어요. 엄마 동물은 점프를 못 해서 문으로 돌아와요.</div></li>' +
     '<li><span>💤</span><div><b>엄마 동물이 잘 때 주워요</b><br>자고 있으면 깨기 전에 도망칠 시간이 있어요. <b>👀 눈을 뜨고 있을 때</b> 주우면 바로 쫓아와요!</div></li>' +
@@ -12224,14 +12229,14 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
   function handsHtml() {
     var l = leftWalk();
     return '<p class="hands-title">🕹️ 걷는 손</p><div class="hands">' +
-      '<button type="button" data-hands="L" class="' + (l ? 'on' : '') + '">👈 왼손<small>둘러보기는 오른손</small></button>' +
-      '<button type="button" data-hands="R" class="' + (l ? '' : 'on') + '">오른손 👉<small>둘러보기는 왼손(기본)</small></button></div>';
+      '<button type="button" data-hands="L" class="' + (l ? 'on' : '') + '">👈 왼손<small>둘러보기는 오른손(기본)</small></button>' +
+      '<button type="button" data-hands="R" class="' + (l ? '' : 'on') + '">오른손 👉<small>둘러보기는 왼손</small></button></div>';
   }
   panel.addEventListener('click', function (e) {
     var b = e.target.closest('[data-hands]');
     if (!b || !profile) return;
-    profile.walk = b.getAttribute('data-hands') === 'L' ? 'L' : 'R';
-    delete profile.hand;
+    profile.walkHand = b.getAttribute('data-hands') === 'L' ? 'L' : 'R';
+    delete profile.hand; delete profile.walk;
     writeStore(); applyHands(); U.sfx.click();
     var all = panel.querySelectorAll('[data-hands]');
     for (var i = 0; i < all.length; i++) all[i].className = all[i] === b ? 'on' : '';
@@ -12483,7 +12488,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     st = null; profile = null;
     hudEl.hidden = true;
     actBtn.hidden = true;
-    dashBtn.hidden = jumpBtn.hidden = giveBtn.hidden = true;
+    dashBtn.hidden = giveBtn.hidden = true;
     sticksReset(); stickEl.hidden = lookEl.hidden = true;
     view.trail = []; view.boost = 0;
     $('#chase').hidden = true;
@@ -13065,7 +13070,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     var q = Math.round(cd * 40) / 40;
     if (btn.hidden) btn.hidden = false;
     if (btn._cd !== q) { btn._cd = q; btn.style.setProperty('--cd', q); }
-    var cls = btn.id === 'dashBtn' ? 'skill dash' : 'skill jump';
+    var cls = 'skill dash';
     cls += (q > 0 ? ' cool' : '') + (off ? ' off' : '') + (now && q === 0 && !off ? ' now' : '');
     if (btn.className !== cls) btn.className = cls;
   }
@@ -13074,7 +13079,7 @@ window.EggAnimalAssets={"raccoon":"Z2xURgIAAACwixoAuAYAAEpTT057ImFjY2Vzc29ycyI6W
     if (stickEl.hidden) stickEl.hidden = lookEl.hidden = false;
     learn.tick();
     paintSkill(dashBtn, pl.dashCd / E.DASH_CD, !!st.team, false);
-    paintSkill(jumpBtn, pl.jumpCd / E.JUMP_CD, false, near);
+    if (lookEl._now !== near) { lookEl._now = near; lookEl.classList.toggle('now', near); }   // 엄마 동물이 덮치려 하면 둘러보기가 반짝: 위로 밀어 점프!
     paintGive();
     var rate = E.totalRate(st);
     setText(hudCoins, 'c', E.fmt(st.coins));
